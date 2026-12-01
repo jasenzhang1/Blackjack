@@ -64,7 +64,10 @@ const HOLDEM: Game = {
     },
     {
       label: 'Play',
-      items: [{ to: '/holdem/play', label: 'Play Table', sub: 'Full hands with a coach' }],
+      items: [
+        { to: '/holdem/play', label: 'Play Table', sub: 'Full hands with a coach' },
+        { to: '/holdem/coach', label: 'Poker Coach', sub: 'Review your own hands' },
+      ],
     },
   ],
 };

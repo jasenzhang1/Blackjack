@@ -29,6 +29,7 @@ const SemiBluff = lazy(() => import('./pages/holdem/SemiBluff'));
 const Reading = lazy(() => import('./pages/holdem/Reading'));
 const Preflop = lazy(() => import('./pages/holdem/Preflop'));
 const PlayTable = lazy(() => import('./pages/holdem/Play'));
+const HoldemCoach = lazy(() => import('./pages/holdem/Coach'));
 
 const ROUTES: Record<string, React.ComponentType> = {
   '/': Home,
@@ -55,6 +56,7 @@ const ROUTES: Record<string, React.ComponentType> = {
   '/holdem/reading': Reading,
   '/holdem/preflop': Preflop,
   '/holdem/play': PlayTable,
+  '/holdem/coach': HoldemCoach,
 };
 
 const GROUPS: { label: string; prefix: string; items: { to: string; label: string }[] }[] = [
@@ -98,6 +100,7 @@ const GROUPS: { label: string; prefix: string; items: { to: string; label: strin
       { to: '/holdem/semi-bluff', label: 'Semi-bluffs' },
       { to: '/holdem/reading', label: 'Reading opponents' },
       { to: '/holdem/play', label: 'Play table' },
+      { to: '/holdem/coach', label: 'Poker coach' },
     ],
   },
 ];

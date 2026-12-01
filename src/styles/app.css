@@ -819,3 +819,13 @@ details.acc > .acc-body { padding: 0 0 12px; }
   .pos-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .play-dock .btn.big { padding: 10px 12px; font-size: 0.92rem; }
 }
+
+/* ---------- Poker Coach ---------- */
+.dropzone { text-align: center; padding: 28px 16px; border: 2px dashed var(--border-2); background: var(--panel); transition: border-color 0.15s, background 0.15s; }
+.dropzone.over { border-color: var(--gold); background: var(--panel-2); }
+.dropzone .dz-title { font-size: 1.15rem; font-weight: 800; }
+.paste-area { width: 100%; min-height: 280px; font-family: var(--mono); font-size: 0.8rem; background: var(--bg-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; resize: vertical; }
+.verdict-row { padding-bottom: 8px; border-bottom: 1px solid var(--grid); }
+.verdict-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.hand-log { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; }
+.hand-log li.me { color: var(--gold); font-weight: 700; }
