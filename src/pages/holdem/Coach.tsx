@@ -52,7 +52,7 @@ export default function Coach() {
     if (!fresh.length) {
       setMsg({
         ok: false,
-        text: r.unknownFormat ? `${name}: no hands found. Supported: PokerStars, GGPoker, ACR.` : dupes ? `${name}: all ${dupes} hands already uploaded.` : `${name}: no Hold'em hands.`,
+        text: r.unknownFormat ? `${name}: no hands found. Supported: PokerStars, GGPoker, ACR, Poker Now.` : dupes ? `${name}: all ${dupes} hands already uploaded.` : `${name}: no Hold'em hands.`,
       });
       return;
     }
@@ -165,7 +165,7 @@ function UploadZone({ onFiles, onPaste }: { onFiles: (f: FileList | File[]) => v
       onDrop={drop}
     >
       <div className="dz-title">Drop hand histories here</div>
-      <div className="muted small">PokerStars · GGPoker · ACR · .txt</div>
+      <div className="muted small">PokerStars · GGPoker · ACR · Poker Now</div>
       <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
         <button className="btn primary" onClick={() => input.current?.click()}>
           Choose files
@@ -177,7 +177,7 @@ function UploadZone({ onFiles, onPaste }: { onFiles: (f: FileList | File[]) => v
       <input
         ref={input}
         type="file"
-        accept=".txt,text/plain"
+        accept=".txt,.json,text/plain,application/json"
         multiple
         hidden
         onChange={(e) => {

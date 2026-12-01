@@ -297,7 +297,181 @@ export function parseHand(text: string): Hand | null {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
+// ---------------------------------------------------------------------------------------------
+// Poker Now (JSON export)
+// ---------------------------------------------------------------------------------------------
+
+interface PNPlayer {
+  id: string;
+  seat: number;
+  name: string;
+  stack: number;
+  hand?: string[];
+}
+interface PNEvent {
+  at?: number;
+  payload: { type: number; seat?: number; value?: number; turn?: number; run?: number | string; cards?: string[]; runNumber?: string };
+}
+interface PNHand {
+  id: string;
+  number?: string;
+  gameType?: string;
+  cents?: boolean;
+  smallBlind: number;
+  bigBlind: number;
+  dealerSeat: number;
+  startedAt?: number;
+  players: PNPlayer[];
+  events: PNEvent[];
+}
+
+// Event codes in Poker Now's export.
+const PN = { check: 0, bigBlind: 2, smallBlind: 3, call: 7, betRaise: 8, board: 9, win: 10, fold: 11, show: 12, uncalled: 16 } as const;
+const PN_STREET: Record<number, Street> = { 1: 'flop', 2: 'turn', 3: 'river' };
+
+function parsePokerNowHand(raw: PNHand, heroId: string | null, tournament: boolean, table: string): Hand | null {
+  if (raw.gameType && raw.gameType !== 'th') return null; // Hold'em only (Omaha is "omaha"/"plo")
+  const unit = raw.cents ? 100 : 1;
+  const money = (x: number | undefined) => (x ?? 0) / unit;
+  const bySeat = new Map(raw.players.map((p) => [p.seat, p]));
+  const heroP = raw.players.find((p) => p.id === heroId) ?? (raw.players.filter((p) => p.hand).length === 1 ? raw.players.find((p) => p.hand) : undefined);
+  const hero = heroP?.name ?? null;
+
+  const actions: HandAction[] = [];
+  const net: Record<string, number> = {};
+  const total = new Map<string, number>();
+  const stackLeft = new Map(raw.players.map((p) => [p.name, money(p.stack)]));
+  let streetIn = new Map<string, number>();
+  let street: Street = 'preflop';
+  let board: string[] = [];
+  let pot = 0;
+  const showdown: string[] = [];
+  const add = (p: string, x: number) => {
+    total.set(p, (total.get(p) ?? 0) + x);
+    stackLeft.set(p, (stackLeft.get(p) ?? 0) - x);
+    pot += x;
+  };
+
+  for (const ev of raw.events) {
+    const e = ev.payload;
+    const p = e.seat !== undefined ? bySeat.get(e.seat)?.name : undefined;
+    if (e.type === PN.board) {
+      if (Number(e.run ?? 1) !== 1) continue; // run-it-twice: keep the first board
+      street = PN_STREET[e.turn ?? 1] ?? street;
+      board = [...board, ...cardList((e.cards ?? []).join(' '))];
+      streetIn = new Map();
+      continue;
+    }
+    if (!p) continue;
+    const inNow = streetIn.get(p) ?? 0;
+    const toCall = Math.max(0, Math.max(0, ...streetIn.values()) - inNow);
+    const base = { street, player: p, pot, toCall };
+    switch (e.type) {
+      case PN.smallBlind:
+      case PN.bigBlind: {
+        const x = money(e.value);
+        add(p, x);
+        streetIn.set(p, inNow + x);
+        actions.push({ ...base, type: 'blind', amount: x });
+        break;
+      }
+      case PN.fold:
+        actions.push({ ...base, type: 'fold', amount: 0 });
+        break;
+      case PN.check:
+        actions.push({ ...base, type: 'check', amount: 0 });
+        break;
+      case PN.call:
+      case PN.betRaise: {
+        // Both carry the player's total for the street.
+        const to = money(e.value);
+        const x = Math.max(0, to - inNow);
+        const allIn = x > 0 && Math.abs((stackLeft.get(p) ?? 0) - x) < 1e-9;
+        add(p, x);
+        streetIn.set(p, to);
+        const type: ActType = e.type === PN.call ? 'call' : Math.max(0, ...[...streetIn.entries()].filter(([n]) => n !== p).map(([, v]) => v)) > 0 ? 'raise' : 'bet';
+        actions.push({ ...base, type, amount: x, ...(type === 'raise' ? { to } : {}), allIn: allIn || undefined });
+        break;
+      }
+      case PN.uncalled: {
+        const x = money(e.value);
+        total.set(p, (total.get(p) ?? 0) - x);
+        stackLeft.set(p, (stackLeft.get(p) ?? 0) + x);
+        streetIn.set(p, inNow - x);
+        pot -= x;
+        break;
+      }
+      case PN.show:
+        if (!showdown.includes(p)) showdown.push(p);
+        break;
+      case PN.win:
+        net[p] = (net[p] ?? 0) + money(e.value);
+        break;
+    }
+  }
+  if (!actions.length) return null;
+
+  const dealt = [...raw.players].sort((a, b) => a.seat - b.seat);
+  const after = dealt.findIndex((s) => s.seat > raw.dealerSeat);
+  const order = after < 0 ? dealt : [...dealt.slice(after), ...dealt.slice(0, after)];
+  const names = positionNames(order.length);
+  if (order.length === 2) order.reverse();
+  const players: HandPlayer[] = order.map((s, i) => ({ seat: s.seat, name: s.name, stack: money(s.stack), pos: names[i], cards: s.hand ? cardList(s.hand.join(' ')) : undefined }));
+  for (const pl of players) net[pl.name] = round2((net[pl.name] ?? 0) - (total.get(pl.name) ?? 0));
+
+  return {
+    id: `PokerNow:${raw.id}`,
+    site: 'Poker Now',
+    date: raw.startedAt ?? null,
+    sb: money(raw.smallBlind),
+    bb: money(raw.bigBlind),
+    tournament,
+    table,
+    maxSeats: Math.max(9, ...raw.players.map((p) => p.seat)),
+    players,
+    hero,
+    heroCards: heroP?.hand ? cardList(heroP.hand.join(' ')) : null,
+    board,
+    actions,
+    net,
+    showdown,
+  };
+}
+
+/** Poker Now's JSON export: { playerId, tournamentSlug?, hands: [...] } (or a bare array of hands). */
+function parsePokerNow(text: string): ParseResult | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const obj = (Array.isArray(data) ? { hands: data } : data) as { hands?: unknown; playerId?: string; tournamentSlug?: string; gameId?: string };
+  if (!obj || !Array.isArray(obj.hands)) return null;
+  const hands: Hand[] = [];
+  let skipped = 0;
+  for (const raw of obj.hands as PNHand[]) {
+    try {
+      if (!raw || !Array.isArray(raw.players) || !Array.isArray(raw.events)) {
+        skipped++;
+        continue;
+      }
+      const h = parsePokerNowHand(raw, obj.playerId ?? null, Boolean(obj.tournamentSlug), obj.tournamentSlug ?? obj.gameId ?? '');
+      if (h) hands.push(h);
+      else skipped++;
+    } catch {
+      skipped++;
+    }
+  }
+  return { hands, skipped, unknownFormat: obj.hands.length === 0 };
+}
+
 export function parseHistory(text: string): ParseResult {
+  const t = text.trim();
+  if (t.startsWith('{') || t.startsWith('[')) {
+    const pn = parsePokerNow(t);
+    if (pn) return pn;
+  }
   const blocks = splitHands(text);
   const hands: Hand[] = [];
   let skipped = 0;

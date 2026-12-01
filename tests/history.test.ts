@@ -171,3 +171,66 @@ describe('coach context', () => {
     expect(t).toContain('Result for hero: -40.0 bb');
   });
 });
+
+describe('Poker Now JSON', () => {
+  const ev = (type: number, extra: Record<string, unknown> = {}) => ({ at: 0, payload: { type, ...extra } });
+  const file = JSON.stringify({
+    playerId: 'me',
+    tournamentSlug: 'test-mtt',
+    hands: [
+      {
+        id: 'h1',
+        gameType: 'th',
+        cents: false,
+        smallBlind: 50,
+        bigBlind: 100,
+        dealerSeat: 1,
+        startedAt: 1700000000000,
+        players: [
+          { id: 'a', seat: 1, name: 'Ann', stack: 5000 },
+          { id: 'me', seat: 2, name: 'Me', stack: 5000, hand: ['Ah', 'Kh'] },
+          { id: 'b', seat: 3, name: 'Bob', stack: 2000, hand: ['Qs', 'Qd'] },
+        ],
+        events: [
+          ev(3, { seat: 2, value: 50 }),
+          ev(2, { seat: 3, value: 100 }),
+          ev(11, { seat: 1 }),
+          ev(8, { seat: 2, value: 300 }),
+          ev(7, { seat: 3, value: 300 }),
+          ev(9, { turn: 1, run: 1, cards: ['Kd', '7c', '2s'] }),
+          ev(8, { seat: 2, value: 400 }),
+          ev(8, { seat: 3, value: 1700 }),
+          ev(7, { seat: 2, value: 1700 }),
+          ev(9, { turn: 2, run: 1, cards: ['3h'] }),
+          ev(9, { turn: 3, run: 1, cards: ['9c'] }),
+          ev(12, { seat: 2, cards: ['Ah', 'Kh'] }),
+          ev(12, { seat: 3, cards: ['Qs', 'Qd'] }),
+          ev(10, { seat: 2, value: 4000, pot: 4000 }),
+          ev(15),
+        ],
+      },
+      { id: 'h2', gameType: 'omaha', smallBlind: 50, bigBlind: 100, dealerSeat: 1, players: [], events: [] },
+    ],
+  });
+
+  it('reads hands, finds the player, and balances the chips', () => {
+    const r = parseHistory(file);
+    expect(r.hands).toHaveLength(1);
+    expect(r.skipped).toBe(1);
+    const h = r.hands[0];
+    expect(h.site).toBe('Poker Now');
+    expect(h.tournament).toBe(true);
+    expect(h.hero).toBe('Me');
+    expect(h.heroCards).toEqual(['Ah', 'Kh']);
+    expect(h.players.map((p) => [p.name, p.pos])).toEqual([
+      ['Me', 'SB'],
+      ['Bob', 'BB'],
+      ['Ann', 'BTN'],
+    ]);
+    expect(h.board).toEqual(['Kd', '7c', '2s', '3h', '9c']);
+    expect(h.net).toEqual({ Me: 2000, Bob: -2000, Ann: 0 });
+    const shove = h.actions.find((a) => a.player === 'Bob' && a.street === 'flop')!;
+    expect(shove).toMatchObject({ type: 'raise', to: 1700, amount: 1700, allIn: true, toCall: 400 });
+    expect(h.showdown).toEqual(['Me', 'Bob']);
+  });
+});
