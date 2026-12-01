@@ -4,6 +4,8 @@ import { parseCard, type HCard } from '../../holdem/cards';
 import { firstInSpots, heroOf, heroStats, netBB, parseHistory, STREETS, verdicts, type Hand, type HandAction, type Verdict } from '../../holdem/history';
 import { deleteUpload, listUploads, saveUpload, type Upload } from '../../holdem/historyStore';
 import { HCards } from '../../holdem/ui';
+import { CoachChat } from '../../holdem/CoachChat';
+import { handContext, statsContext } from '../../holdem/coachApi';
 
 const fmtBB = (x: number, d = 1) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)} bb`;
 const fmtRate = (v: Verdict) => (v.value === null ? '—' : !Number.isFinite(v.value) ? '∞' : v.pct ? `${Math.round(v.value * 100)}%` : v.value.toFixed(1));
@@ -37,6 +39,10 @@ export default function Coach() {
   }, []);
 
   const hands = useMemo(() => (uploads ?? []).flatMap((u) => u.hands).sort((a, b) => (b.date ?? 0) - (a.date ?? 0)), [uploads]);
+  const statsText = useMemo(() => {
+    const s = heroStats(hands);
+    return statsContext(s, verdicts(s));
+  }, [hands]);
 
   const importText = async (name: string, text: string) => {
     const r = parseHistory(text);
@@ -98,6 +104,7 @@ export default function Coach() {
       )}
 
       {hands.length > 0 && <Review hands={hands} onOpen={setOpen} />}
+      {open && <HandModal hand={open} stats={statsText} onClose={() => setOpen(null)} />}
 
       {pasteOpen && (
         <PasteModal
@@ -135,7 +142,6 @@ export default function Coach() {
           <p>{deleting.hands.length} hands will be removed.</p>
         </Modal>
       )}
-      {open && <HandModal hand={open} onClose={() => setOpen(null)} />}
     </main>
   );
 }
@@ -270,6 +276,15 @@ function Review({ hands, onOpen }: { hands: Hand[]; onOpen: (h: Hand) => void })
         </div>
       </div>
       {few.length > 0 && <p className="muted small">More hands needed: {few.map((v) => `${v.label} (${v.sample}/${v.min})`).join(' · ')}</p>}
+
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h3>Coach</h3>
+        <CoachChat
+          topic="overview"
+          context={statsContext(stats, vs)}
+          starters={['What should I work on first?', 'Explain my leaks', 'How do I fix my biggest leak?']}
+        />
+      </div>
 
       <div className="grid-2" style={{ marginTop: 16 }}>
         <div className="panel">
@@ -408,14 +423,15 @@ function VerdictList({ list }: { list: Verdict[] }) {
 
 const VERB: Record<HandAction['type'], string> = { blind: 'posts', ante: 'antes', fold: 'folds', check: 'checks', call: 'calls', bet: 'bets', raise: 'raises to' };
 
-function HandModal({ hand, onClose }: { hand: Hand; onClose: () => void }) {
+function HandModal({ hand, stats, onClose }: { hand: Hand; stats: string; onClose: () => void }) {
   const bb = (x: number) => `${+(x / hand.bb).toFixed(1)} bb`;
   const pos = new Map(hand.players.map((p) => [p.name, p.pos]));
   const boardAt: Record<string, string[]> = { flop: hand.board.slice(0, 3), turn: hand.board.slice(3, 4), river: hand.board.slice(4, 5) };
   const me = heroOf(hand);
   const nb = netBB(hand);
   return (
-    <Modal title={`${me?.pos ?? ''} · ${fmtBB(nb)}`} onClose={onClose}>
+    <Modal title={`${me?.pos ?? ''} · ${fmtBB(nb)}`} onClose={onClose} wide>
+      <div className="hand-review">
       <div className="stack">
         <table className="data">
           <tbody>
@@ -451,6 +467,11 @@ function HandModal({ hand, onClose }: { hand: Hand; onClose: () => void }) {
             </section>
           );
         })}
+      </div>
+      <div className="hand-chat">
+        <h4>Coach</h4>
+        <CoachChat topic={hand.id} context={`${stats}\n\n${handContext(hand)}`} starters={['Review this hand with me', 'Where did I go wrong?', 'Was my biggest decision right?']} />
+      </div>
       </div>
     </Modal>
   );

@@ -344,3 +344,18 @@ async function flush(): Promise<void> {
     setState({ syncing: false, error: `Couldn't save to your account: ${friendly(e)}` });
   }
 }
+
+// ---- edge functions -----------------------------------------------------------------------------
+
+/** URL of a Supabase Edge Function. */
+export const functionUrl = (name: string): string => `${supabaseConfig.url}/functions/v1/${name}`;
+
+/** The signed-in user's access token (null when signed out or cloud is off). */
+export async function accessToken(): Promise<string | null> {
+  if (!cloudEnabled) return null;
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+
+export const anonKey = (): string => supabaseConfig.anonKey;

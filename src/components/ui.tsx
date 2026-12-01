@@ -12,7 +12,7 @@ export function CloseButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export function Modal({ title, onClose, onBack, children, footer, narrow }: { title: ReactNode; onClose: () => void; onBack?: () => void; children: ReactNode; footer?: ReactNode; narrow?: boolean }) {
+export function Modal({ title, onClose, onBack, children, footer, narrow, wide }: { title: ReactNode; onClose: () => void; onBack?: () => void; children: ReactNode; footer?: ReactNode; narrow?: boolean; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -25,7 +25,7 @@ export function Modal({ title, onClose, onBack, children, footer, narrow }: { ti
   // Portal to <body>: the top bar's backdrop-filter would otherwise trap position: fixed inside it.
   return createPortal(
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${narrow ? 'narrow' : ''}`} role="dialog" aria-modal="true" tabIndex={-1} ref={ref}>
+      <div className={`modal ${narrow ? 'narrow' : wide ? 'wide' : ''}`} role="dialog" aria-modal="true" tabIndex={-1} ref={ref}>
         <div className="modal-head">
           {onBack && (
             <button className="btn ghost back-btn" onClick={onBack} aria-label="Back">

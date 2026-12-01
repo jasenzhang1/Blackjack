@@ -158,3 +158,16 @@ describe('hero stats', () => {
     ]);
   });
 });
+
+describe('coach context', () => {
+  it('describes a hand street by street in big blinds', async () => {
+    const { handContext } = await import('../src/holdem/coachApi');
+    const [h] = parseHistory(GG).hands;
+    const t = handContext(h);
+    expect(t).toContain('Hero: BTN with Ts Tc');
+    expect(t).toContain('Preflop (pot 0 bb): SB a1b2c3 posts 0.4 bb; BB d4e5f6 posts 1 bb; BTN HERO raises to 3 bb; SB a1b2c3 folds; BB d4e5f6 raises to 10 bb; BTN HERO calls 7 bb');
+    expect(t).toContain('River [2h 3h 4c Jd 8s]');
+    expect(t).toContain('Showdown: d4e5f6 Qs Qd; HERO Ts Tc');
+    expect(t).toContain('Result for hero: -40.0 bb');
+  });
+});

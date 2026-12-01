@@ -70,6 +70,22 @@ Email/password sign-in is on by default. New users must confirm their email unle
 **Authentication → Sign In / Providers → Email**. On sign-in, this device's progress and the account's are
 merged, and every later save syncs automatically.
 
+### Poker Coach chat (optional)
+
+The Poker Coach's chat calls Claude through a Supabase Edge Function
+([`supabase/functions/poker-coach`](supabase/functions/poker-coach/index.ts)), so the Anthropic API key
+never reaches the browser. Only signed-in users can use it. With the [Supabase CLI](https://supabase.com/docs/guides/cli):
+
+```sh
+supabase login
+supabase link --project-ref <project-ref>
+supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+supabase functions deploy poker-coach
+```
+
+Each reply is billed to that Anthropic key. Uploaded hands and chats stay in the browser; only the
+conversation and the hand being discussed are sent to the function.
+
 ## How the numbers are computed
 
 * **Dealer probabilities**: exact for a finite shoe. The probability of a draw sequence depends only
