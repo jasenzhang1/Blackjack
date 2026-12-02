@@ -73,15 +73,51 @@ const ROUTE_KEY = 'bjlab.returnRoute';
 
 // ---- auth ---------------------------------------------------------------------------------------
 
+type AuthUser = { id: string; email?: string | null; user_metadata?: Record<string, unknown> };
+
+function toCloudUser(u: AuthUser | null | undefined): CloudUser | null {
+  if (!u?.id) return null;
+  const meta = (u.user_metadata ?? {}) as Record<string, string | undefined>;
+  return { uid: u.id, email: u.email ?? null, name: meta.full_name ?? meta.name ?? null, photo: meta.avatar_url ?? meta.picture ?? null };
+}
+
+/**
+ * The user saved by Supabase in this browser (its default storage key is sb-<project ref>-auth-token).
+ * Read directly so the account button can show at once: Supabase reports the session only after its
+ * start-up finishes, which waits on a network token refresh when the saved token has expired.
+ */
+function storedUser(): CloudUser | null {
+  try {
+    const ref = new URL(supabaseConfig.url).hostname.split('.')[0];
+    const raw = localStorage.getItem(`sb-${ref}-auth-token`);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as { user?: AuthUser; currentSession?: { user?: AuthUser } };
+    return toCloudUser(s.user ?? s.currentSession?.user);
+  } catch {
+    return null;
+  }
+}
+
+/** How long to wait for Supabase before showing the account button anyway. */
+const READY_TIMEOUT_MS = 4000;
+
+/** The user whose stats are being synced (set only from Supabase's own auth events). */
+let syncedUid: string | null = null;
+
 export function initCloud(): void {
   if (!cloudEnabled) return;
+  const saved = storedUser();
+  if (saved) setState({ ready: true, user: saved });
+  const fallback = window.setTimeout(() => {
+    if (!state.ready) setState({ ready: true });
+  }, READY_TIMEOUT_MS);
   client()
     .then((sb) => {
       sb.auth.onAuthStateChange((event, session) => {
-        const u = session?.user;
-        const meta = (u?.user_metadata ?? {}) as Record<string, string | undefined>;
-        const user = u ? { uid: u.id, email: u.email ?? null, name: meta.full_name ?? meta.name ?? null, photo: meta.avatar_url ?? meta.picture ?? null } : null;
-        const changed = (user?.uid ?? null) !== (state.user?.uid ?? null);
+        window.clearTimeout(fallback);
+        const user = toCloudUser(session?.user);
+        const changed = (user?.uid ?? null) !== syncedUid;
+        syncedUid = user?.uid ?? null;
         setState({ ready: true, user, recovery: event === 'PASSWORD_RECOVERY' ? true : state.recovery });
         if (changed) {
           // setTimeout: Supabase recommends not awaiting other calls inside this callback.
