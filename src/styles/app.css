@@ -877,3 +877,19 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .vdot.questionable { background: var(--gold-2); }
 .vdot.mistake { background: var(--bad); }
 @media (max-width: 600px) { .replay-ring { --cw: 26px; aspect-ratio: 4 / 5; } .replay-ring .rseat .nameplate .nm { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hand-sum { display: none; } }
+/* Poker Coach pages */
+.coach-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
+.coach-tab { padding: 8px 14px; color: var(--text-2); font-weight: 700; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+.coach-tab:hover { color: var(--text); text-decoration: none; }
+.coach-tab.active { color: var(--gold-2); border-bottom-color: var(--gold); }
+.coach-empty { text-align: center; padding: 32px 16px; }
+.coach-empty p { margin: 0 0 12px; color: var(--text-2); }
+.coach-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) { .coach-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi .v.warn { color: var(--gold-2); }
+.trend-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.trend-chips .vbadge { font-size: 0.76rem; padding: 3px 10px; text-transform: none; letter-spacing: 0; }
+.hand-page { display: flex; flex-direction: column; gap: 10px; }
+.hand-page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hand-page-head .grow { flex: 1; }
+.hand-page-sum { margin: 0; }

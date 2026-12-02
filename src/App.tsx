@@ -29,7 +29,12 @@ const SemiBluff = lazy(() => import('./pages/holdem/SemiBluff'));
 const Reading = lazy(() => import('./pages/holdem/Reading'));
 const Preflop = lazy(() => import('./pages/holdem/Preflop'));
 const PlayTable = lazy(() => import('./pages/holdem/Play'));
-const HoldemCoach = lazy(() => import('./pages/holdem/Coach'));
+const CoachOverview = lazy(() => import('./pages/holdem/coach/Overview'));
+const CoachHands = lazy(() => import('./pages/holdem/coach/Hands'));
+const CoachHand = lazy(() => import('./pages/holdem/coach/HandPage'));
+const CoachTrends = lazy(() => import('./pages/holdem/coach/Trends'));
+const CoachChatPage = lazy(() => import('./pages/holdem/coach/Chat'));
+const CoachUploads = lazy(() => import('./pages/holdem/coach/Uploads'));
 
 const ROUTES: Record<string, React.ComponentType> = {
   '/': Home,
@@ -56,7 +61,12 @@ const ROUTES: Record<string, React.ComponentType> = {
   '/holdem/reading': Reading,
   '/holdem/preflop': Preflop,
   '/holdem/play': PlayTable,
-  '/holdem/coach': HoldemCoach,
+  '/holdem/coach': CoachOverview,
+  '/holdem/coach/hands': CoachHands,
+  '/holdem/coach/hand': CoachHand,
+  '/holdem/coach/trends': CoachTrends,
+  '/holdem/coach/chat': CoachChatPage,
+  '/holdem/coach/uploads': CoachUploads,
 };
 
 const GROUPS: { label: string; prefix: string; items: { to: string; label: string }[] }[] = [
