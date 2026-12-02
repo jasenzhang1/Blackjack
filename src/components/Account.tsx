@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cloudEnabled, googleButtonEnabled, renderGoogleButton, createAccount, friendly, resetPassword, setNewPassword, signInWithEmail, signInWithGoogle, signOutCloud, useCloud } from '../state/cloud';
+import { cloudEnabled, googleButtonEnabled, renderGoogleButton, createAccount, friendly, resetPassword, setNewPassword, signInWithEmail, signInWithGoogle, signOutCloud, recheckServer, unreachableMessage, useCloud } from '../state/cloud';
 import { Modal } from './ui';
 
 function GoogleLogo() {
@@ -42,7 +42,10 @@ function AuthModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const { user } = useCloud();
+  const { user, unreachable } = useCloud();
+  useEffect(() => {
+    void recheckServer();
+  }, []);
   useEffect(() => {
     if (user) onClose();
   }, [user, onClose]);
@@ -64,7 +67,8 @@ function AuthModal({ onClose }: { onClose: () => void }) {
     <Modal title={mode === 'signin' ? 'Sign in' : 'Create account'} onClose={onClose} narrow>
       <div className="stack">
         {!cloudEnabled && <div className="callout small">Accounts aren't connected yet. Sign-in will work once the site's Supabase project is set up.</div>}
-        <fieldset disabled={!cloudEnabled} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} className="stack">
+        {cloudEnabled && unreachable && <div className="callout bad small">{unreachableMessage()}</div>}
+        <fieldset disabled={!cloudEnabled || unreachable} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }} className="stack">
         <GoogleSignIn busy={busy} onRedirect={() => run(signInWithGoogle)} onError={setError} />
         <div className="row" style={{ gap: 10 }}>
           <span className="grow" style={{ height: 1, background: 'var(--border)' }} />

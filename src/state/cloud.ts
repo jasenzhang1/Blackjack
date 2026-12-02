@@ -32,9 +32,11 @@ export interface CloudState {
   error: string | null;
   /** The user arrived from a password-reset email and should choose a new password. */
   recovery: boolean;
+  /** The account server did not answer (Supabase project paused or down, or the device is offline). */
+  unreachable: boolean;
 }
 
-let state: CloudState = { ready: !cloudEnabled, user: null, syncing: false, lastSync: null, error: null, recovery: false };
+let state: CloudState = { ready: !cloudEnabled, user: null, syncing: false, lastSync: null, error: null, recovery: false, unreachable: false };
 const subs = new Set<() => void>();
 function setState(p: Partial<CloudState>): void {
   state = { ...state, ...p };
@@ -104,6 +106,35 @@ const READY_TIMEOUT_MS = 4000;
 /** The user whose stats are being synced (set only from Supabase's own auth events). */
 let syncedUid: string | null = null;
 
+/** Message for when the account server cannot be reached. */
+export function unreachableMessage(): string {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+    ? "You're offline. Your progress is still saved on this device."
+    : "Can't reach the account server right now. Your progress is still saved on this device.";
+}
+
+/** Does the Supabase project answer at all? Any HTTP reply counts; only a failed request does not. */
+async function serverAnswers(): Promise<boolean> {
+  const ctl = new AbortController();
+  const t = window.setTimeout(() => ctl.abort(), 6000);
+  try {
+    await fetch(`${supabaseConfig.url}/auth/v1/health`, { headers: { apikey: supabaseConfig.anonKey }, signal: ctl.signal });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(t);
+  }
+}
+
+/** Checks the server again (for example when the sign-in dialog opens) and updates `unreachable`. */
+export async function recheckServer(): Promise<void> {
+  if (!cloudEnabled) return;
+  const ok = await serverAnswers();
+  if (ok && state.unreachable) setState({ unreachable: false, error: null });
+  else if (!ok) setState({ unreachable: true, error: unreachableMessage() });
+}
+
 export function initCloud(): void {
   if (!cloudEnabled) return;
   const saved = storedUser();
@@ -111,17 +142,25 @@ export function initCloud(): void {
   const fallback = window.setTimeout(() => {
     if (!state.ready) setState({ ready: true });
   }, READY_TIMEOUT_MS);
+  void serverAnswers().then((ok) => {
+    if (ok) return;
+    // Keep showing the saved account: the login is not gone, the server just cannot confirm it.
+    setState({ ready: true, unreachable: true, error: unreachableMessage(), user: state.user ?? saved });
+  });
   client()
     .then((sb) => {
       sb.auth.onAuthStateChange((event, session) => {
         window.clearTimeout(fallback);
-        const user = toCloudUser(session?.user);
-        const changed = (user?.uid ?? null) !== syncedUid;
-        syncedUid = user?.uid ?? null;
+        const confirmed = toCloudUser(session?.user);
+        // While the server is unreachable, Supabase may report no session only because it could not
+        // refresh the saved one: keep showing that account rather than looking signed out.
+        const user = confirmed ?? (state.unreachable && saved && event !== 'SIGNED_OUT' ? saved : null);
+        const changed = (confirmed?.uid ?? null) !== syncedUid;
+        syncedUid = confirmed?.uid ?? null;
         setState({ ready: true, user, recovery: event === 'PASSWORD_RECOVERY' ? true : state.recovery });
         if (changed) {
           // setTimeout: Supabase recommends not awaiting other calls inside this callback.
-          if (user) window.setTimeout(() => void syncOnLogin(user.uid), 0);
+          if (confirmed) window.setTimeout(() => void syncOnLogin(confirmed.uid), 0);
           else stopAutoSync();
         }
         if (user) restoreRoute();
@@ -255,7 +294,7 @@ export async function signOutCloud(): Promise<void> {
 }
 
 export function friendly(e: unknown): string {
-  const err = e as { code?: string; message?: string; status?: number };
+  const err = e as { code?: string; message?: string; status?: number; name?: string };
   const msg = err?.message ?? '';
   const byCode: Record<string, string> = {
     invalid_credentials: 'Wrong email or password.',
@@ -270,7 +309,7 @@ export function friendly(e: unknown): string {
   };
   if (err?.code && byCode[err.code]) return byCode[err.code];
   if (/Invalid API key|No API key/i.test(msg)) return 'Accounts are misconfigured: the Supabase key is not valid.';
-  if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) return 'Network error. Check your connection.';
+  if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg) || err?.name === 'AuthRetryableFetchError') return unreachableMessage();
   if (/row-level security|permission denied/i.test(msg)) return 'Your stats could not be saved: check the database policies (supabase/schema.sql).';
   if (/relation .* does not exist|Could not find the table/i.test(msg)) return 'The stats tables are missing: run supabase/schema.sql in the SQL editor.';
   return msg || 'Something went wrong.';
