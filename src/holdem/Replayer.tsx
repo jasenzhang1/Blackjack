@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PlayingCard } from '../components/PlayingCard';
 import { Seg } from '../components/ui';
 import { parseCard, toPlaying, type HCard } from './cards';
-import { heroOf, type Hand, type HandAction, type Street } from './history';
+import { type Hand, type HandAction, type Street } from './history';
 import { VERDICT_LABEL, type HandGrade } from './grade';
 import { HCards } from './ui';
 
@@ -328,27 +328,6 @@ export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade |
   const analysis = (
     <div className="replay-analysis">
       {decision?.note ? <div className={`replay-note ${decision.verdict}`}>{decision.note}</div> : null}
-      <ol className="replay-steps">
-        {steps.map((st, j) => {
-          if (st.kind === 'start') return null;
-          const a = st.kind === 'act' ? hand.actions[st.i] : null;
-          const d = a ? grade?.decisions.find((x) => x.index === (st as { i: number }).i) : undefined;
-          const text =
-            st.kind === 'street'
-              ? `${st.street[0].toUpperCase()}${st.street.slice(1)}`
-              : st.kind === 'end'
-                ? 'Result'
-                : `${heroOf(hand) && a!.player === hand.hero ? 'You' : a!.player} ${VERB[a!.type]}${a!.type === 'raise' ? ` ${bbs(a!.to!)}` : a!.amount ? ` ${bbs(a!.amount)}` : ''}`;
-          return (
-            <li key={j} className={`${j === k ? 'on' : ''} ${st.kind === 'street' ? 'street' : ''} ${a?.player === hand.hero ? 'me' : ''}`}>
-              <button onClick={() => setK(j)}>
-                {text}
-                {d && d.verdict !== 'fine' && <span className={`vdot ${d.verdict}`} title={VERDICT_LABEL[d.verdict]} />}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
     </div>
   );
 

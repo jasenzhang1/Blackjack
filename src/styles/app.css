@@ -857,8 +857,7 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .hand-summary { display: flex; flex-direction: column; gap: 6px; }
 .hand-summary p { margin: 0; color: var(--text-2); }
 .replayer { display: flex; flex-direction: column; gap: 10px; }
-.replay-ring { aspect-ratio: 16 / 11; --cw: 34px; }
-.replay-ring .rseat .nameplate { font-size: 0.74rem; padding: 1px 6px; }
+.replay-ring { aspect-ratio: 16 / 11; }
 .replay-ring .rlast { color: var(--gold-2); font-weight: 700; }
 .replay-ring .rlast.good { color: var(--good-text); }
 .rbet-abs { position: absolute; transform: translate(-50%, -50%); z-index: 1; }
@@ -867,15 +866,6 @@ details.acc > .acc-body { padding: 0 0 12px; }
 
 .replay-controls { display: flex; align-items: center; gap: 6px; }
 .replay-controls input[type='range'] { flex: 1; min-width: 60px; accent-color: var(--gold); }
-.replay-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow-y: auto; }
-.replay-steps button { font: inherit; font-size: 0.78rem; background: var(--bg-2); color: var(--text-2); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-.replay-steps li.me button { color: var(--text); border-color: var(--border-2); }
-.replay-steps li.street button { background: transparent; border-style: dashed; color: var(--gold-2); font-weight: 700; }
-.replay-steps li.on button { background: var(--gold); color: #111; border-color: var(--gold); }
-.vdot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.vdot.correct { background: var(--good); }
-.vdot.questionable { background: var(--gold-2); }
-.vdot.mistake { background: var(--bad); }
 @media (max-width: 600px) { .replay-ring { --cw: 26px; aspect-ratio: 4 / 5; } .replay-ring .rseat .nameplate .nm { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hand-sum { display: none; } }
 /* Poker Coach pages */
 .coach-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
@@ -900,7 +890,6 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .replay-side { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .replay-side .coach-msgs { max-height: 52vh; }
 .replay-analysis { display: flex; flex-direction: column; gap: 10px; }
-.replay-analysis .replay-steps { max-height: none; }
 .replay-note { padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--border-2); background: var(--panel); font-size: 0.88rem; color: var(--text-2); }
 .replay-note.correct { border-left-color: var(--good); }
 .replay-note.questionable { border-left-color: var(--gold-2); }
@@ -919,3 +908,14 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .tile.divider { flex: 0 0 22px; background: #111; color: #f3efe6; font-weight: 900; font-size: 0.72rem; display: grid; place-items: center; }
 .tile.divider.on { background: var(--gold); color: #111; }
 .tile.end { flex: 0 0 22px; }
+/* Replay table: larger cards and text */
+.replay-ring .rseat .pcard.xs { --cw: clamp(34px, 3.4vw, 46px); }
+.replay-ring .ring-center .pcard.sm { --cw: clamp(46px, 4.8vw, 66px); }
+.replay-ring .rseat .nameplate { font-size: clamp(0.82rem, 1.05vw, 1rem); padding: 2px 10px; }
+.replay-ring .rseat .rsub { font-size: clamp(0.8rem, 1vw, 0.95rem); }
+.replay-ring .rbet { font-size: clamp(0.85rem, 1.05vw, 1rem); }
+.replay-ring .ppot { font-size: clamp(0.95rem, 1.2vw, 1.15rem); }
+.replay-ring .dealer-btn { width: 24px; height: 24px; font-size: 0.8rem; }
+.replay-caption { font-size: 1rem; }
+@media (max-width: 960px) { .replay-ring .rseat .pcard.xs { --cw: 34px; } .replay-ring .ring-center .pcard.sm { --cw: 48px; } }
+@media (max-width: 600px) { .replay-ring .rseat .pcard.xs { --cw: 26px; } .replay-ring .ring-center .pcard.sm { --cw: 40px; } .replay-ring .rseat .nameplate { font-size: 0.72rem; padding: 1px 6px; } .replay-ring .rseat .rsub { font-size: 0.7rem; } }
