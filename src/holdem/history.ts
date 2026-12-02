@@ -55,6 +55,8 @@ export interface Hand {
   net: Record<string, number>;
   /** Players who showed cards at showdown. */
   showdown: string[];
+  /** Uncalled bets given back, per player. */
+  returned?: Record<string, number>;
 }
 
 export interface ParseResult {
@@ -136,6 +138,7 @@ export function parseHand(text: string): Hand | null {
   const actions: HandAction[] = [];
   const net: Record<string, number> = {};
   const showdown: string[] = [];
+  const returned: Record<string, number> = {};
   let board: string[] = [];
   let street: Street = 'preflop';
   let inSummary = false;
@@ -190,6 +193,7 @@ export function parseHand(text: string): Hand | null {
     }
     if ((m = line.match(new RegExp(`^Uncalled bet \\((${NUM})\\) returned to (.+)$`)))) {
       const x = num(m[1]);
+      returned[m[2]] = (returned[m[2]] ?? 0) + x;
       add(m[2], -x);
       streetIn.set(m[2], (streetIn.get(m[2]) ?? 0) - x);
       pot -= x;
@@ -292,6 +296,7 @@ export function parseHand(text: string): Hand | null {
     actions,
     net,
     showdown,
+    returned,
   };
 }
 
@@ -346,6 +351,7 @@ function parsePokerNowHand(raw: PNHand, heroId: string | null, tournament: boole
   let board: string[] = [];
   let pot = 0;
   const showdown: string[] = [];
+  const returned: Record<string, number> = {};
   const add = (p: string, x: number) => {
     total.set(p, (total.get(p) ?? 0) + x);
     stackLeft.set(p, (stackLeft.get(p) ?? 0) - x);
@@ -395,6 +401,7 @@ function parsePokerNowHand(raw: PNHand, heroId: string | null, tournament: boole
       }
       case PN.uncalled: {
         const x = money(e.value);
+        returned[p] = (returned[p] ?? 0) + x;
         total.set(p, (total.get(p) ?? 0) - x);
         stackLeft.set(p, (stackLeft.get(p) ?? 0) + x);
         streetIn.set(p, inNow - x);
@@ -435,6 +442,7 @@ function parsePokerNowHand(raw: PNHand, heroId: string | null, tournament: boole
     actions,
     net,
     showdown,
+    returned,
   };
 }
 

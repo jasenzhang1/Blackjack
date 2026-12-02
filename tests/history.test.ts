@@ -234,3 +234,39 @@ describe('Poker Now JSON', () => {
     expect(h.showdown).toEqual(['Me', 'Bob']);
   });
 });
+
+describe('hand scores and replay', () => {
+  it('scores a preflop fold as boring and correct, and a chart open as correct', async () => {
+    const { gradeHand } = await import('../src/holdem/grade');
+    const [open, fold] = parseHistory(STARS).hands;
+    const g1 = gradeHand(open)!;
+    expect(g1.boring).toBe(false);
+    expect(g1.decisions[0]).toMatchObject({ street: 'preflop', verdict: 'correct' });
+    expect(g1.summary).toMatch(/^A♥K♦ in the hijack: preflop you raised to 3 bb; on the flop you bet 4 bb; on the turn you bet 10 bb\. Everyone else folded\. Won 7\.8 bb\./);
+    const g2 = gradeHand(fold)!;
+    expect(g2.boring).toBe(true);
+    expect(g2.verdict).toBe('correct');
+    expect(g2.label).toBe('Boring · Correct');
+  });
+
+  it('flags calling the river with nothing', async () => {
+    const { gradeHand } = await import('../src/holdem/grade');
+    const air = GG.replace('Dealt to Hero [Ts Tc]', 'Dealt to Hero [Kd 9c]').replace('Hero: shows [Ts Tc] (a pair of Tens)', 'Hero: shows [Kd 9c] (high card)');
+    const [h] = parseHistory(air).hands;
+    const g = gradeHand(h)!;
+    const river = g.decisions.find((d) => d.street === 'river')!;
+    expect(river.verdict).toBe('mistake');
+    expect(g.verdict).toBe('mistake');
+  });
+
+  it('builds one step per action and street, ending with the result', async () => {
+    const { buildSteps } = await import('../src/holdem/Replayer');
+    const [h] = parseHistory(STARS).hands;
+    const steps = buildSteps(h);
+    expect(steps[0]).toEqual({ kind: 'start' });
+    expect(steps.filter((s) => s.kind === 'street').map((s) => (s as { street: string }).street)).toEqual(['flop', 'turn']);
+    expect(steps.filter((s) => s.kind === 'act')).toHaveLength(h.actions.filter((a) => a.type !== 'blind' && a.type !== 'ante').length);
+    expect(steps[steps.length - 1]).toEqual({ kind: 'end' });
+    expect(h.returned).toEqual({ Hero: 1 });
+  });
+});

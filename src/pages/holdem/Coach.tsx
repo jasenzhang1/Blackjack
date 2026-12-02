@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Modal, Seg } from '../../components/ui';
 import { parseCard, type HCard } from '../../holdem/cards';
-import { firstInSpots, heroOf, heroStats, netBB, parseHistory, STREETS, verdicts, type Hand, type HandAction, type Verdict } from '../../holdem/history';
+import { firstInSpots, heroOf, heroStats, netBB, parseHistory, verdicts, type Hand, type Verdict } from '../../holdem/history';
 import { deleteUpload, listUploads, saveUpload, type Upload } from '../../holdem/historyStore';
 import { HCards } from '../../holdem/ui';
 import { CoachChat } from '../../holdem/CoachChat';
 import { handContext, statsContext } from '../../holdem/coachApi';
+import { gradeHand, VERDICT_LABEL, VERDICT_RANK, type HandGrade } from '../../holdem/grade';
+import { Replayer } from '../../holdem/Replayer';
 
 const fmtBB = (x: number, d = 1) => `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)} bb`;
 const fmtRate = (v: Verdict) => (v.value === null ? '—' : !Number.isFinite(v.value) ? '∞' : v.pct ? `${Math.round(v.value * 100)}%` : v.value.toFixed(1));
@@ -21,7 +23,8 @@ function cardsOf(codes: readonly string[] | null | undefined): HCard[] {
   }
 }
 
-type Sort = 'new' | 'won' | 'lost';
+type Sort = 'new' | 'won' | 'lost' | 'worst';
+type Filter = 'all' | 'mistake' | 'questionable' | 'played';
 
 export default function Coach() {
   const [uploads, setUploads] = useState<Upload[] | null>(null);
@@ -39,6 +42,7 @@ export default function Coach() {
   }, []);
 
   const hands = useMemo(() => (uploads ?? []).flatMap((u) => u.hands).sort((a, b) => (b.date ?? 0) - (a.date ?? 0)), [uploads]);
+  const grades = useMemo(() => new Map(hands.map((h) => [h.id, gradeHand(h)])), [hands]);
   const statsText = useMemo(() => {
     const s = heroStats(hands);
     return statsContext(s, verdicts(s));
@@ -103,8 +107,8 @@ export default function Coach() {
         </div>
       )}
 
-      {hands.length > 0 && <Review hands={hands} onOpen={setOpen} />}
-      {open && <HandModal hand={open} stats={statsText} onClose={() => setOpen(null)} />}
+      {hands.length > 0 && <Review hands={hands} grades={grades} onOpen={setOpen} />}
+      {open && <HandModal hand={open} grade={grades.get(open.id) ?? null} stats={statsText} onClose={() => setOpen(null)} />}
 
       {pasteOpen && (
         <PasteModal
@@ -211,7 +215,7 @@ function PasteModal({ onClose, onImport }: { onClose: () => void; onImport: (tex
   );
 }
 
-function Review({ hands, onOpen }: { hands: Hand[]; onOpen: (h: Hand) => void }) {
+function Review({ hands, grades, onOpen }: { hands: Hand[]; grades: Map<string, HandGrade | null>; onOpen: (h: Hand) => void }) {
   const stats = useMemo(() => heroStats(hands), [hands]);
   const vs = useMemo(() => verdicts(stats), [stats]);
   const spots = useMemo(() => firstInSpots(hands), [hands]);
@@ -234,12 +238,28 @@ function Review({ hands, onOpen }: { hands: Hand[]; onOpen: (h: Hand) => void })
     return [...m.values()].sort((a, b) => b.ids.length - a.ids.length);
   }, [spotMisses]);
 
+  const [filter, setFilter] = useState<Filter>('all');
+  const rank = (h: Hand) => VERDICT_RANK[grades.get(h.id)?.verdict ?? 'fine'];
+  const counts = useMemo(() => {
+    const c = { mistake: 0, questionable: 0, played: 0 };
+    for (const g of grades.values()) {
+      if (!g) continue;
+      if (g.verdict === 'mistake') c.mistake++;
+      if (g.verdict === 'questionable') c.questionable++;
+      if (!g.boring) c.played++;
+    }
+    return c;
+  }, [grades]);
   const sorted = useMemo(() => {
-    const list = hands.filter((h) => h.hero);
+    let list = hands.filter((h) => h.hero);
+    if (filter === 'mistake' || filter === 'questionable') list = list.filter((h) => grades.get(h.id)?.verdict === filter);
+    if (filter === 'played') list = list.filter((h) => grades.get(h.id) && !grades.get(h.id)!.boring);
     if (sort === 'won') return [...list].sort((a, b) => netBB(b) - netBB(a));
     if (sort === 'lost') return [...list].sort((a, b) => netBB(a) - netBB(b));
+    if (sort === 'worst') return [...list].sort((a, b) => rank(b) - rank(a) || netBB(a) - netBB(b));
     return list;
-  }, [hands, sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hands, grades, sort, filter]);
   const positions = Object.entries(stats.byPos).sort((a, b) => POS_ORDER.indexOf(a[0]) - POS_ORDER.indexOf(b[0]));
 
   return (
@@ -357,24 +377,43 @@ function Review({ hands, onOpen }: { hands: Hand[]; onOpen: (h: Hand) => void })
               { value: 'new', label: 'Newest' },
               { value: 'won', label: 'Biggest wins' },
               { value: 'lost', label: 'Biggest losses' },
+              { value: 'worst', label: 'Worst played' },
             ]}
           />
         </div>
-        <table className="data">
+        <div style={{ marginBottom: 10 }}>
+          <Seg
+            label="Show"
+            value={filter}
+            onChange={(v) => {
+              setFilter(v);
+              setShown(50);
+            }}
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'mistake', label: `Mistakes (${counts.mistake})` },
+              { value: 'questionable', label: `Questionable (${counts.questionable})` },
+              { value: 'played', label: `Not boring (${counts.played})` },
+            ]}
+          />
+        </div>
+        <table className="data hands-table">
           <thead>
             <tr>
               <th>Date</th>
               <th>Seat</th>
               <th>Cards</th>
               <th>Board</th>
+              <th>Score</th>
               <th className="num">Result</th>
             </tr>
           </thead>
           <tbody>
             {sorted.slice(0, shown).map((h) => {
               const nb = netBB(h);
+              const g = grades.get(h.id) ?? null;
               return (
-                <tr key={h.id} className="clickable" onClick={() => onOpen(h)}>
+                <tr key={h.id} className="clickable" onClick={() => onOpen(h)} title={g?.summary}>
                   <td className="muted">{fmtDate(h.date)}</td>
                   <td>{heroOf(h)?.pos}</td>
                   <td>
@@ -382,6 +421,10 @@ function Review({ hands, onOpen }: { hands: Hand[]; onOpen: (h: Hand) => void })
                   </td>
                   <td>
                     <HCards cards={cardsOf(h.board)} size="xs" />
+                  </td>
+                  <td>
+                    <GradeBadge g={g} />
+                    {g && <div className="muted small hand-sum">{g.summary}</div>}
                   </td>
                   <td className={`num ${nb > 0 ? 'good' : nb < 0 ? 'bad' : 'muted'}`}>{fmtBB(nb)}</td>
                 </tr>
@@ -421,52 +464,28 @@ function VerdictList({ list }: { list: Verdict[] }) {
   );
 }
 
-const VERB: Record<HandAction['type'], string> = { blind: 'posts', ante: 'antes', fold: 'folds', check: 'checks', call: 'calls', bet: 'bets', raise: 'raises to' };
+export function GradeBadge({ g }: { g: HandGrade | null }) {
+  if (!g) return <span className="muted">—</span>;
+  return (
+    <span className="grade-badges">
+      {g.boring && <span className="vbadge boring">Boring</span>}
+      <span className={`vbadge ${g.verdict}`}>{VERDICT_LABEL[g.verdict]}</span>
+    </span>
+  );
+}
 
-function HandModal({ hand, stats, onClose }: { hand: Hand; stats: string; onClose: () => void }) {
-  const bb = (x: number) => `${+(x / hand.bb).toFixed(1)} bb`;
-  const pos = new Map(hand.players.map((p) => [p.name, p.pos]));
-  const boardAt: Record<string, string[]> = { flop: hand.board.slice(0, 3), turn: hand.board.slice(3, 4), river: hand.board.slice(4, 5) };
+function HandModal({ hand, grade, stats, onClose }: { hand: Hand; grade: HandGrade | null; stats: string; onClose: () => void }) {
   const me = heroOf(hand);
   const nb = netBB(hand);
   return (
     <Modal title={`${me?.pos ?? ''} · ${fmtBB(nb)}`} onClose={onClose} wide>
       <div className="hand-review">
       <div className="stack">
-        <table className="data">
-          <tbody>
-            {hand.players.map((p) => (
-              <tr key={p.name} className={p.name === hand.hero ? 'hl' : ''}>
-                <td>{p.pos}</td>
-                <td>{p.name === hand.hero ? 'You' : p.name}</td>
-                <td className="num">{bb(p.stack)}</td>
-                <td>{p.cards && <HCards cards={cardsOf(p.cards)} size="xs" />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {STREETS.map((st) => {
-          const acts = hand.actions.filter((a) => a.street === st && a.type !== 'ante');
-          if (!acts.length) return null;
-          return (
-            <section key={st}>
-              <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-                <h4 style={{ margin: 0, textTransform: 'capitalize' }}>{st}</h4>
-                {st !== 'preflop' && <HCards cards={cardsOf(boardAt[st])} size="xs" />}
-                <span className="muted small">pot {bb(acts[0].pot)}</span>
-              </div>
-              <ul className="hand-log">
-                {acts.map((a, i) => (
-                  <li key={i} className={a.player === hand.hero ? 'me' : ''}>
-                    <span className="muted">{pos.get(a.player)}</span> {a.player === hand.hero ? 'You' : a.player} {VERB[a.type]}
-                    {a.type === 'raise' ? ` ${bb(a.to!)}` : a.amount ? ` ${bb(a.amount)}` : ''}
-                    {a.allIn ? ' (all-in)' : ''}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+        <div className="hand-summary">
+          <GradeBadge g={grade} />
+          <p>{grade?.summary}</p>
+        </div>
+        <Replayer hand={hand} grade={grade} />
       </div>
       <div className="hand-chat">
         <h4>Coach</h4>

@@ -1,0 +1,268 @@
+/**
+ * Step-by-step replay of an uploaded hand on a drawn table: every preflop and postflop action, the
+ * board as it comes, chips in front of each player, the pot, and the score of each of the hero's
+ * decisions.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { PlayingCard } from '../components/PlayingCard';
+import { parseCard, toPlaying, type HCard } from './cards';
+import { heroOf, type Hand, type HandAction, type Street } from './history';
+import { VERDICT_LABEL, type HandGrade } from './grade';
+import { HCards } from './ui';
+
+type Step = { kind: 'start' } | { kind: 'street'; street: Street } | { kind: 'act'; i: number } | { kind: 'end' };
+
+interface SeatState {
+  stack: number;
+  bet: number;
+  folded: boolean;
+  last: string;
+}
+
+interface TableState {
+  seats: Map<string, SeatState>;
+  pot: number;
+  boardCount: number;
+  actor: string | null;
+  caption: string;
+  end: boolean;
+}
+
+const BOARD_AT: Record<Street, number> = { preflop: 0, flop: 3, turn: 4, river: 5 };
+
+function cardsOf(codes: readonly string[] | null | undefined): HCard[] {
+  try {
+    return (codes ?? []).map(parseCard);
+  } catch {
+    return [];
+  }
+}
+
+export function buildSteps(h: Hand): Step[] {
+  const steps: Step[] = [{ kind: 'start' }];
+  let street: Street = 'preflop';
+  h.actions.forEach((a, i) => {
+    if (a.type === 'blind' || a.type === 'ante') return;
+    if (a.street !== street) {
+      // Streets with no action before this one (everyone all-in) still get a step.
+      for (const st of ['flop', 'turn', 'river'] as Street[]) if (BOARD_AT[st] > BOARD_AT[street] && BOARD_AT[st] <= BOARD_AT[a.street]) steps.push({ kind: 'street', street: st });
+      street = a.street;
+    }
+    steps.push({ kind: 'act', i });
+  });
+  for (const st of ['flop', 'turn', 'river'] as Street[]) if (BOARD_AT[st] > BOARD_AT[street] && BOARD_AT[st] <= h.board.length) steps.push({ kind: 'street', street: st });
+  steps.push({ kind: 'end' });
+  return steps;
+}
+
+const VERB: Record<HandAction['type'], string> = { blind: 'posts', ante: 'antes', fold: 'folds', check: 'checks', call: 'calls', bet: 'bets', raise: 'raises to' };
+const SHORT: Record<HandAction['type'], string> = { blind: 'Blind', ante: 'Ante', fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise' };
+
+function stateAt(h: Hand, steps: Step[], k: number): TableState {
+  const bb = (x: number) => +(x / h.bb).toFixed(1);
+  const seats = new Map<string, SeatState>(h.players.map((p) => [p.name, { stack: p.stack, bet: 0, folded: false, last: '' }]));
+  let pot = 0;
+  let boardCount = 0;
+  let actor: string | null = null;
+  let caption = '';
+  const who = (p: string) => (p === h.hero ? 'You' : p);
+  const pos = (p: string) => h.players.find((x) => x.name === p)?.pos ?? '';
+  const collect = () => {
+    for (const s of seats.values()) {
+      pot += s.bet;
+      s.bet = 0;
+      if (!s.folded) s.last = '';
+    }
+  };
+  for (let j = 0; j <= k; j++) {
+    const st = steps[j];
+    actor = null;
+    if (st.kind === 'start') {
+      for (const a of h.actions) {
+        if (a.type !== 'blind' && a.type !== 'ante') continue;
+        const s = seats.get(a.player);
+        if (!s) continue;
+        s.stack -= a.amount;
+        if (a.type === 'ante') pot += a.amount;
+        else {
+          s.bet += a.amount;
+          s.last = 'Blind';
+        }
+      }
+      caption = 'Blinds are in. Cards are dealt.';
+    } else if (st.kind === 'street') {
+      collect();
+      boardCount = BOARD_AT[st.street];
+      caption = `${st.street[0].toUpperCase()}${st.street.slice(1)}: ${h.board.slice(BOARD_AT[st.street] === 3 ? 0 : BOARD_AT[st.street] - 1, BOARD_AT[st.street]).join(' ')}`;
+    } else if (st.kind === 'act') {
+      const a = h.actions[st.i];
+      if (BOARD_AT[a.street] > boardCount) {
+        collect();
+        boardCount = BOARD_AT[a.street];
+      }
+      const s = seats.get(a.player);
+      if (s) {
+        s.stack -= a.amount;
+        s.bet += a.amount;
+        if (a.type === 'fold') s.folded = true;
+        s.last = `${SHORT[a.type]}${a.allIn ? ' all-in' : ''}`;
+      }
+      actor = a.player;
+      const amt = a.type === 'raise' ? ` ${bb(a.to!)} bb` : a.amount ? ` ${bb(a.amount)} bb` : '';
+      caption = `${pos(a.player)} ${who(a.player)} ${VERB[a.type]}${amt}${a.allIn ? ' (all-in)' : ''}`;
+    } else {
+      collect();
+      boardCount = h.board.length;
+      for (const x of Object.values(h.returned ?? {})) pot -= x; // uncalled bets go back
+      // Show the final stacks: start stack + net result.
+      for (const p of h.players) {
+        const s = seats.get(p.name)!;
+        s.stack = p.stack + (h.net[p.name] ?? 0);
+        const n = bb(h.net[p.name] ?? 0);
+        s.last = n > 0 ? `+${n} bb` : s.folded ? s.last : n < 0 ? `${n} bb` : '';
+      }
+      const winners = h.players.filter((p) => (h.net[p.name] ?? 0) > 0).map((p) => who(p.name));
+      caption = winners.length ? `${winners.join(' and ')} ${winners.length > 1 || winners[0] === 'You' ? 'win' : 'wins'} ${bb(pot)} bb pot.` : 'Hand over.';
+    }
+  }
+  return { seats, pot, boardCount, actor, caption, end: steps[k].kind === 'end' };
+}
+
+/** Seat coordinates (percent of the table box), with the hero at the bottom centre. */
+function seatXY(n: number, i: number): { left: number; top: number; bx: number; by: number } {
+  const ang = Math.PI / 2 + (i / n) * 2 * Math.PI; // clockwise from the bottom
+  const cos = Math.cos(ang);
+  const sin = Math.sin(ang);
+  return { left: 50 + 42 * cos, top: 48 + 40 * sin, bx: 50 + 27 * cos, by: 47 + 24 * sin };
+}
+
+export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null }) {
+  const steps = useMemo(() => buildSteps(hand), [hand]);
+  const [k, setK] = useState(0);
+  const s = useMemo(() => stateAt(hand, steps, k), [hand, steps, k]);
+  const last = steps.length - 1;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
+      if (e.key === 'ArrowRight') setK((x) => Math.min(last, x + 1));
+      else if (e.key === 'ArrowLeft') setK((x) => Math.max(0, x - 1));
+      else if (e.key === 'Home') setK(0);
+      else if (e.key === 'End') setK(last);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [last]);
+
+  // Seats in table order, rotated so the hero sits at the bottom.
+  const order = useMemo(() => {
+    const bySeat = [...hand.players].sort((a, b) => a.seat - b.seat);
+    const hi = Math.max(0, bySeat.findIndex((p) => p.name === hand.hero));
+    return [...bySeat.slice(hi), ...bySeat.slice(0, hi)];
+  }, [hand]);
+  const showdown = new Set(hand.showdown);
+  const step = steps[k];
+  const decision = step.kind === 'act' ? grade?.decisions.find((d) => d.index === step.i) : undefined;
+  const bbs = (x: number) => `${+(x / hand.bb).toFixed(1)}`;
+  const totalPot = s.pot + [...s.seats.values()].reduce((a, x) => a + x.bet, 0);
+
+  return (
+    <div className="replayer">
+      <div className="ring replay-ring">
+        <div className="ring-felt" />
+        {order.map((p, i) => {
+          const st = s.seats.get(p.name)!;
+          const xy = seatXY(order.length, i);
+          const isHero = p.name === hand.hero;
+          const reveal = isHero || (s.end && showdown.has(p.name));
+          const cards = reveal ? cardsOf(p.cards) : [];
+          return (
+            <div key={p.name}>
+              <div className={`rseat ${st.folded ? 'folded' : 'in'} ${s.actor === p.name ? 'turn' : ''}`} style={{ left: `${xy.left}%`, top: `${xy.top}%` }}>
+                {p.pos === 'BTN' && <span className="dealer-btn">D</span>}
+                <div className="rcards">
+                  {cards.length ? (
+                    <HCards cards={cards} size="xs" />
+                  ) : st.folded ? null : (
+                    <div className="hand">
+                      <PlayingCard faceDown card={toPlaying(0)} size="xs" />
+                      <PlayingCard faceDown card={toPlaying(1)} size="xs" />
+                    </div>
+                  )}
+                </div>
+                <div className="nameplate">
+                  <span className="nm">{isHero ? 'You' : p.name}</span>
+                  <span className="pos">{p.pos}</span>
+                </div>
+                <div className="rsub small">
+                  {bbs(Math.max(0, st.stack))} bb{st.last && <span className={`rlast ${st.last.startsWith('+') ? 'good' : ''}`}> · {st.last}</span>}
+                </div>
+              </div>
+              {st.bet > 0 && (
+                <div className="rbet rbet-abs" style={{ left: `${xy.bx}%`, top: `${xy.by}%` }}>
+                  {bbs(st.bet)}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <div className="ring-center">
+          <HCards cards={cardsOf(hand.board.slice(0, s.boardCount))} slots={5} size="sm" />
+          <div className="ppot">
+            Pot <strong>{bbs(totalPot)} bb</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="replay-caption">
+        <span className="muted small">
+          {k + 1}/{steps.length}
+        </span>
+        <span className="replay-text">{s.caption}</span>
+        {decision && <span className={`vbadge ${decision.verdict}`}>{VERDICT_LABEL[decision.verdict]}</span>}
+      </div>
+      {decision?.note && <div className="text-2 small replay-note">{decision.note}</div>}
+
+      <div className="replay-controls">
+        <button className="btn small" onClick={() => setK(0)} disabled={k === 0} aria-label="First">
+          ⏮
+        </button>
+        <button className="btn small" onClick={() => setK(Math.max(0, k - 1))} disabled={k === 0} aria-label="Previous">
+          ◀
+        </button>
+        <input type="range" min={0} max={last} value={k} onChange={(e) => setK(Number(e.target.value))} aria-label="Step" />
+        <button className="btn small primary" onClick={() => setK(Math.min(last, k + 1))} disabled={k === last} aria-label="Next">
+          ▶
+        </button>
+        <button className="btn small" onClick={() => setK(last)} disabled={k === last} aria-label="Last">
+          ⏭
+        </button>
+      </div>
+
+      <ol className="replay-steps">
+        {steps.map((st, j) => {
+          if (st.kind === 'start') return null;
+          const a = st.kind === 'act' ? hand.actions[st.i] : null;
+          const d = a ? grade?.decisions.find((x) => x.index === (st as { i: number }).i) : undefined;
+          const text =
+            st.kind === 'street'
+              ? `${st.street[0].toUpperCase()}${st.street.slice(1)}`
+              : st.kind === 'end'
+                ? 'Result'
+                : `${heroOf(hand) && a!.player === hand.hero ? 'You' : a!.player} ${VERB[a!.type]}${a!.type === 'raise' ? ` ${bbs(a!.to!)}` : a!.amount ? ` ${bbs(a!.amount)}` : ''}`;
+          return (
+            <li key={j} className={`${j === k ? 'on' : ''} ${st.kind === 'street' ? 'street' : ''} ${a?.player === hand.hero ? 'me' : ''}`}>
+              <button onClick={() => setK(j)}>
+                {text}
+                {d && d.verdict !== 'fine' && <span className={`vdot ${d.verdict}`} title={VERDICT_LABEL[d.verdict]} />}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
