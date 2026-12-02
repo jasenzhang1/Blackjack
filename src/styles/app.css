@@ -864,7 +864,7 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .rbet-abs { position: absolute; transform: translate(-50%, -50%); z-index: 1; }
 .replay-caption { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 28px; }
 .replay-text { font-weight: 700; }
-.replay-note { margin-top: -4px; }
+
 .replay-controls { display: flex; align-items: center; gap: 6px; }
 .replay-controls input[type='range'] { flex: 1; min-width: 60px; accent-color: var(--gold); }
 .replay-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; max-height: 150px; overflow-y: auto; }
@@ -893,3 +893,15 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .hand-page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .hand-page-head .grow { flex: 1; }
 .hand-page-sum { margin: 0; }
+/* Hand page: table left (two thirds), analysis right (one third) */
+.replay-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .replay-split { grid-template-columns: 1fr; } }
+.replay-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.replay-side { background: var(--bg-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.replay-side .coach-msgs { max-height: 52vh; }
+.replay-analysis { display: flex; flex-direction: column; gap: 10px; }
+.replay-analysis .replay-steps { max-height: none; }
+.replay-note { padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--border-2); background: var(--panel); font-size: 0.88rem; color: var(--text-2); }
+.replay-note.correct { border-left-color: var(--good); }
+.replay-note.questionable { border-left-color: var(--gold-2); }
+.replay-note.mistake { border-left-color: var(--bad); }

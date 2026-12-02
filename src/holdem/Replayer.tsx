@@ -3,7 +3,7 @@
  * board as it comes, chips in front of each player, the pot, and the score of each of the hero's
  * decisions.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PlayingCard } from '../components/PlayingCard';
 import { parseCard, toPlaying, type HCard } from './cards';
 import { heroOf, type Hand, type HandAction, type Street } from './history';
@@ -136,7 +136,8 @@ function seatXY(n: number, i: number): { left: number; top: number; bx: number; 
   return { left: 50 + 42 * cos, top: 48 + 40 * sin, bx: 50 + 27 * cos, by: 47 + 24 * sin };
 }
 
-export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null }) {
+/** `side` lays out the analysis (decision notes and the step list) in a panel of its own; without it, the analysis goes under the table. */
+export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade | null; side?: (analysis: ReactNode) => ReactNode }) {
   const steps = useMemo(() => buildSteps(hand), [hand]);
   const [k, setK] = useState(0);
   const s = useMemo(() => stateAt(hand, steps, k), [hand, steps, k]);
@@ -169,8 +170,8 @@ export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null 
   const bbs = (x: number) => `${+(x / hand.bb).toFixed(1)}`;
   const totalPot = s.pot + [...s.seats.values()].reduce((a, x) => a + x.bet, 0);
 
-  return (
-    <div className="replayer">
+  const main = (
+    <div className="replay-main">
       <div className="ring replay-ring">
         <div className="ring-felt" />
         {order.map((p, i) => {
@@ -224,8 +225,6 @@ export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null 
         <span className="replay-text">{s.caption}</span>
         {decision && <span className={`vbadge ${decision.verdict}`}>{VERDICT_LABEL[decision.verdict]}</span>}
       </div>
-      {decision?.note && <div className="text-2 small replay-note">{decision.note}</div>}
-
       <div className="replay-controls">
         <button className="btn small" onClick={() => setK(0)} disabled={k === 0} aria-label="First">
           ⏮
@@ -241,7 +240,12 @@ export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null 
           ⏭
         </button>
       </div>
+    </div>
+  );
 
+  const analysis = (
+    <div className="replay-analysis">
+      {decision?.note ? <div className={`replay-note ${decision.verdict}`}>{decision.note}</div> : null}
       <ol className="replay-steps">
         {steps.map((st, j) => {
           if (st.kind === 'start') return null;
@@ -263,6 +267,18 @@ export function Replayer({ hand, grade }: { hand: Hand; grade: HandGrade | null 
           );
         })}
       </ol>
+    </div>
+  );
+
+  return side ? (
+    <div className="replay-split">
+      {main}
+      {side(analysis)}
+    </div>
+  ) : (
+    <div className="replayer">
+      {main}
+      {analysis}
     </div>
   );
 }

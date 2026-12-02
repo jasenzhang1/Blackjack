@@ -15,7 +15,7 @@ function idFromHash(): string {
 export default function CoachHand() {
   const d = useCoachData();
   const [id, setId] = useState(idFromHash);
-  const [tab, setTab] = useState<'replay' | 'coach'>('replay');
+  const [tab, setTab] = useState<'analysis' | 'coach'>('analysis');
   useEffect(() => {
     const on = () => setId(idFromHash());
     window.addEventListener('hashchange', on);
@@ -54,23 +54,32 @@ export default function CoachHand() {
               Older ›
             </button>
           </div>
-          {g?.summary && <p className="text-2 hand-page-sum">{g.summary}</p>}
-          <Seg
-            label="View"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'replay', label: 'Replay' },
-              { value: 'coach', label: 'Coach' },
-            ]}
-          />
-          <div style={{ marginTop: 12 }}>
-            {tab === 'replay' ? (
-              <Replayer key={hand.id} hand={hand} grade={g ?? null} />
-            ) : (
-              <CoachChat key={hand.id} topic={hand.id} context={`${statsContext(d.stats, d.verdicts)}\n\n${handContext(hand)}`} starters={['Review this hand with me', 'Where did I go wrong?']} />
+          <Replayer
+            key={hand.id}
+            hand={hand}
+            grade={g ?? null}
+            side={(analysis) => (
+              <aside className="replay-side">
+                <Seg
+                  label="Panel"
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    { value: 'analysis', label: 'Analysis' },
+                    { value: 'coach', label: 'Coach' },
+                  ]}
+                />
+                {tab === 'analysis' ? (
+                  <>
+                    {g?.summary && <p className="text-2 hand-page-sum">{g.summary}</p>}
+                    {analysis}
+                  </>
+                ) : (
+                  <CoachChat topic={hand.id} context={`${statsContext(d.stats, d.verdicts)}\n\n${handContext(hand)}`} starters={['Review this hand with me', 'Where did I go wrong?']} />
+                )}
+              </aside>
             )}
-          </div>
+          />
         </div>
       )}
     </CoachPage>
