@@ -7,6 +7,7 @@
  * on the river. Everything else is "fine": not a clear mistake from what the history shows.
  */
 import { handGroup, analyzeDraw } from './analysis';
+import { describeScore, evaluate } from './evaluate';
 import { cardText, parseCard, type HCard } from './cards';
 import { heroOf, netBB, type Hand, type HandAction, type Street } from './history';
 import { actOf, PERCENTILE, RFI, VS3BET, vsOpenChart, type ChartAct, type Pos } from './preflop';
@@ -22,6 +23,8 @@ export interface DecisionGrade {
   street: Street;
   verdict: Verdict;
   note: string;
+  /** The numbers behind the verdict: hand strength, price, draws, stack depth, chart. */
+  facts: string[];
 }
 
 export interface HandGrade {
@@ -126,7 +129,7 @@ function gradePreflop(h: Hand, hero: string, cards: [HCard, HCard] | null, stack
       else g = { verdict: 'fine', note: '' };
     }
     if (short && g.verdict === 'mistake') g = { verdict: 'questionable', note: `${g.note} (With ${Math.round(stackBB)} bb, short-stack play differs from these deep-stack charts.)` };
-    out.push({ index: i, street: 'preflop', ...g });
+    out.push({ index: i, street: 'preflop', ...g, facts: preflopFacts(h, a, label, pct, stackBB, raises, opener, limps) });
     if (a.type === 'raise' || a.type === 'bet') {
       raises++;
       if (heroActs === 1 && raises === 1) heroOpened = true;
@@ -165,7 +168,7 @@ function gradePostflop(h: Hand, hero: string, cards: [HCard, HCard] | null, out:
     } else if ((a.type === 'bet' || a.type === 'raise') && group === 'monster') g = { verdict: 'correct', note: 'Betting a very strong hand for value.' };
     else if (a.type === 'raise' && group === 'air' && a.street !== 'flop')
       g = { verdict: 'questionable', note: `You raised${a.allIn ? ' all-in' : ''} on the ${a.street} with no pair and no draw: a pure bluff that only works if they fold a lot.` };
-    out.push({ index: i, street: a.street, ...g });
+    out.push({ index: i, street: a.street, ...g, facts: postflopFacts(h, a, cards, board, draw, need) });
   });
 }
 
@@ -215,4 +218,65 @@ export function gradeHand(h: Hand): HandGrade | null {
   const boring = !sawFlop && (onlyFold || walk) && verdict !== 'mistake' && verdict !== 'questionable';
   const label = boring ? `Boring · ${VERDICT_LABEL[verdict]}` : VERDICT_LABEL[verdict];
   return { verdict, boring, label, summary: summarize(h, h.hero, cards, decisions), decisions };
+}
+
+// ---- the numbers behind each decision -----------------------------------------------------------
+
+const CHART_WORD: Record<ChartAct, string> = { raise: 'raise', call: 'call', fold: 'fold' };
+
+function preflopFacts(h: Hand, a: HandAction, label: string, pct: number, stackBB: number, raisesBefore: number, opener: string | null, limps: number): string[] {
+  const out: string[] = [];
+  if (label) out.push(`${label}: top ${Math.max(1, Math.round(pct * 100))}% of starting hands.`);
+  const me = heroOf(h)!;
+  if (raisesBefore === 0 && limps > 0) out.push(`${limps} limper${limps > 1 ? 's' : ''} in front of you in ${me.pos}.`);
+  else if (raisesBefore === 0) out.push(`Folded to you ${me.pos === 'BB' ? 'in the big blind' : `in ${me.pos}`}.`);
+  else if (raisesBefore >= 1) {
+    const op = h.players.find((p) => p.name === opener);
+    out.push(`Facing ${raisesBefore === 1 ? `a raise from ${op?.pos ?? '?'}` : `${raisesBefore} raises`}: ${fmt(h, a.toCall)} to call into ${fmt(h, a.pot)}.`);
+  }
+  if (label && raisesBefore <= 1 && me.pos !== 'BB') {
+    const pos = chartPos(me.pos);
+    if (raisesBefore === 0 && pos !== 'BB') out.push(`Chart for opening this hand here: ${CHART_WORD[actOf(RFI[pos as Exclude<Pos, 'BB'>], label) === 'raise' ? 'raise' : 'fold']}.`);
+    else if (raisesBefore === 1 && opener) {
+      const op = h.players.find((p) => p.name === opener);
+      if (op) out.push(`Chart vs that raise: ${CHART_WORD[actOf(vsOpenChart(chartPos(op.pos), pos), label)]}.`);
+    }
+  }
+  out.push(`Your stack: ${Math.round(stackBB)} bb${stackBB < 25 ? ' (short)' : ''}.`);
+  return out;
+}
+
+function postflopFacts(h: Hand, a: HandAction, cards: [HCard, HCard], board: HCard[], draw: ReturnType<typeof analyzeDraw> | null, need: number): string[] {
+  const out: string[] = [];
+  const made = describeScore(evaluate([...cards, ...board])).toLowerCase();
+  const group = handGroup(cards[0], cards[1], board);
+  const high = cardText(cards[0]);
+  if (group === 'air' || group === 'draw') {
+    // A pair (or more) that is all on the board belongs to everyone.
+    const onBoard = board.length >= 5 ? describeScore(evaluate(board)).toLowerCase() : null;
+    const boardPaired = new Set(board.map((c) => c >> 2)).size < board.length;
+    out.push(boardPaired ? `You have nothing of your own: the ${onBoard && !onBoard.startsWith('high') ? onBoard : 'pair'} is on the board. Best card ${high}.` : `You have ${high}-high: no pair.`);
+  } else {
+    const tag = { monster: 'very strong', top: 'top pair or better', weak: 'a weak pair' }[group];
+    out.push(`You have ${made} (${tag}).`);
+  }
+  if (draw && draw.outs.length) {
+    const left = 52 - 2 - board.length;
+    const next = draw.outs.length / left;
+    const byRiver = board.length === 3 ? 1 - ((left - draw.outs.length) / left) * ((left - 1 - draw.outs.length) / (left - 1)) : next;
+    out.push(`${draw.label}: ${draw.outs.length} outs, ${Math.round(next * 100)}% next card${board.length === 3 ? `, ${Math.round(byRiver * 100)}% by the river` : ''}.`);
+  }
+  if (a.type === 'bet') out.push(`You bet ${fmt(h, a.amount)} into ${fmt(h, a.pot)} (${Math.round((a.amount / a.pot) * 100)}% of the pot).`);
+  else if (a.type === 'raise') {
+    const theirs = a.to! - a.amount + a.toCall; // their bet on this street
+    out.push(`Facing a ${fmt(h, theirs)} bet, you raised to ${fmt(h, a.to!)}${a.allIn ? ' (all-in)' : ''}: they had to call ${fmt(h, a.to! - theirs)} to win ${fmt(h, a.pot + a.amount)}.`);
+  } else if (a.toCall > 0) out.push(`Price: ${fmt(h, a.toCall)} to win ${fmt(h, a.pot)}, so you need ${Math.round(need * 100)}% equity.`);
+  else out.push(`Pot: ${fmt(h, a.pot)}.`);
+  const me = h.players.find((p) => p.name === a.player);
+  if (me) {
+    const spent = h.actions.slice(0, h.actions.indexOf(a)).filter((x) => x.player === a.player).reduce((s, x) => s + x.amount, 0);
+    const behind = Math.max(0, me.stack - spent);
+    if (a.pot > 0) out.push(`Stack behind: ${fmt(h, behind)} (${(behind / a.pot).toFixed(1)}× the pot).`);
+  }
+  return out;
 }

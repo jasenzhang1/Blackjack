@@ -919,3 +919,26 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .replay-caption { font-size: 1rem; }
 @media (max-width: 960px) { .replay-ring .rseat .pcard.xs { --cw: 34px; } .replay-ring .ring-center .pcard.sm { --cw: 48px; } }
 @media (max-width: 600px) { .replay-ring .rseat .pcard.xs { --cw: 26px; } .replay-ring .ring-center .pcard.sm { --cw: 40px; } .replay-ring .rseat .nameplate { font-size: 0.72rem; padding: 1px 6px; } .replay-ring .rseat .rsub { font-size: 0.7rem; } }
+/* Cards written in text: small card chips with suit colours */
+.ctext { display: inline-block; background: #f7f4ec; border: 1px solid #d8d2c2; border-radius: 4px; padding: 0 3px; margin: 0 1px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ctext.red { color: #c62828; }
+.ctext.black { color: #111; }
+/* Stacks on the replay table: readable on the felt */
+.replay-ring .rseat .rsub { color: #fff; background: rgba(0, 0, 0, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 1px 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.replay-ring .rseat.folded .rsub { opacity: 0.55; }
+/* Analysis panel */
+.replay-now { border-left: 3px solid var(--border-2); background: var(--panel); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.replay-now.correct { border-left-color: var(--good); }
+.replay-now.questionable { border-left-color: var(--gold-2); }
+.replay-now.mistake { border-left-color: var(--bad); }
+.replay-why { margin: 0; }
+.replay-facts { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 0.88rem; display: flex; flex-direction: column; gap: 2px; }
+.my-decisions { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.my-decisions button { width: 100%; text-align: left; font: inherit; font-size: 0.86rem; background: transparent; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; cursor: pointer; display: grid; grid-template-columns: auto auto 1fr; gap: 4px 8px; align-items: baseline; }
+.my-decisions li.on button { border-color: var(--gold); background: rgba(217, 180, 90, 0.08); }
+.my-decisions .md-what { font-weight: 700; white-space: nowrap; }
+.my-decisions .md-why { color: var(--text-2); }
+.vdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--border-2); }
+.vdot.correct { background: var(--good); }
+.vdot.questionable { background: var(--gold-2); }
+.vdot.mistake { background: var(--bad); }

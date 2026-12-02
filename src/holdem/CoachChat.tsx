@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cloudEnabled, useCloud } from '../state/cloud';
 import { askCoach, CoachError, loadChat, saveChat, type ChatMessage } from './coachApi';
+import { SuitText } from './SuitText';
 
 /** Light formatting for coach replies: paragraphs, "- " lists and **bold**. */
 function Rich({ text }: { text: string }) {
-  const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*)/g).map((p, i) => (p.startsWith('**') && p.endsWith('**') ? <strong key={i}>{p.slice(2, -2)}</strong> : p));
+  const inline = (s: string): ReactNode[] =>
+    s.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
+      p.startsWith('**') && p.endsWith('**') ? (
+        <strong key={i}>
+          <SuitText text={p.slice(2, -2)} />
+        </strong>
+      ) : (
+        <SuitText key={i} text={p} />
+      ),
+    );
   const blocks = text.split(/\n{2,}/);
   return (
     <>

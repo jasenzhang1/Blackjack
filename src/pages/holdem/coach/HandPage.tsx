@@ -70,10 +70,7 @@ export default function CoachHand() {
                   ]}
                 />
                 {tab === 'analysis' ? (
-                  <>
-                    {g?.summary && <p className="text-2 hand-page-sum">{g.summary}</p>}
-                    {analysis}
-                  </>
+                  analysis
                 ) : (
                   <CoachChat topic={hand.id} context={`${statsContext(d.stats, d.verdicts)}\n\n${handContext(hand)}`} starters={['Review this hand with me', 'Where did I go wrong?']} />
                 )}

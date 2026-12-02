@@ -6,7 +6,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PlayingCard } from '../components/PlayingCard';
 import { Seg } from '../components/ui';
-import { parseCard, toPlaying, type HCard } from './cards';
+import { SuitText } from './SuitText';
+import { cardText, parseCard, toPlaying, type HCard } from './cards';
 import { type Hand, type HandAction, type Street } from './history';
 import { VERDICT_LABEL, type HandGrade } from './grade';
 import { HCards } from './ui';
@@ -94,7 +95,7 @@ function stateAt(h: Hand, steps: Step[], k: number): TableState {
     } else if (st.kind === 'street') {
       collect();
       boardCount = BOARD_AT[st.street];
-      caption = `${st.street[0].toUpperCase()}${st.street.slice(1)}: ${h.board.slice(BOARD_AT[st.street] === 3 ? 0 : BOARD_AT[st.street] - 1, BOARD_AT[st.street]).join(' ')}`;
+      caption = `${st.street[0].toUpperCase()}${st.street.slice(1)}: ${h.board.slice(BOARD_AT[st.street] === 3 ? 0 : BOARD_AT[st.street] - 1, BOARD_AT[st.street]).map((c) => cardText(parseCard(c))).join(' ')}`;
     } else if (st.kind === 'act') {
       const a = h.actions[st.i];
       if (BOARD_AT[a.street] > boardCount) {
@@ -141,6 +142,7 @@ type PlayMode = 'manual' | 'slow' | 'fast';
 const PLAY_KEY = 'bjlab.replay.play';
 const PLAY_MS: Record<Exclude<PlayMode, 'manual'>, number> = { slow: 1800, fast: 650 };
 const STREET_LETTER: Record<Street, string> = { preflop: 'P', flop: 'F', turn: 'T', river: 'R' };
+const SHORT_ACT: Record<HandAction['type'], string> = { blind: 'Blind', ante: 'Ante', fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise to' };
 
 /** `side` lays out the analysis (decision notes and the step list) in a panel of its own; without it, the analysis goes under the table. */
 export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade | null; side?: (analysis: ReactNode) => ReactNode }) {
@@ -257,7 +259,9 @@ export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade |
         <span className="muted small">
           {k + 1}/{steps.length}
         </span>
-        <span className="replay-text">{s.caption}</span>
+        <span className="replay-text">
+          <SuitText text={s.caption} />
+        </span>
         {decision && <span className={`vbadge ${decision.verdict}`}>{VERDICT_LABEL[decision.verdict]}</span>}
       </div>
       <div className="replay-controls">
@@ -325,9 +329,47 @@ export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade |
     </div>
   );
 
+  const mine = (grade?.decisions ?? []).map((dd) => ({ dd, j: steps.findIndex((x) => x.kind === 'act' && x.i === dd.index) }));
   const analysis = (
     <div className="replay-analysis">
-      {decision?.note ? <div className={`replay-note ${decision.verdict}`}>{decision.note}</div> : null}
+      {decision ? (
+        <section className={`replay-now ${decision.verdict}`}>
+          <div className="row between">
+            <strong>This decision</strong>
+            <span className={`vbadge ${decision.verdict}`}>{VERDICT_LABEL[decision.verdict]}</span>
+          </div>
+          {decision.note && <p className="replay-why"><SuitText text={decision.note} /></p>}
+          <ul className="replay-facts">
+            {decision.facts.map((f, n) => (
+              <li key={n}>
+                <SuitText text={f} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {mine.length > 0 && (
+        <section>
+          <strong className="small muted">Your decisions</strong>
+          <ol className="my-decisions">
+            {mine.map(({ dd, j }) => {
+              const a = hand.actions[dd.index];
+              const amt = a.type === 'raise' ? ` ${bbs(a.to!)} bb` : a.amount ? ` ${bbs(a.amount)} bb` : '';
+              return (
+                <li key={dd.index} className={j === k ? 'on' : ''}>
+                  <button onClick={() => setK(j)}>
+                    <span className={`vdot ${dd.verdict}`} />
+                    <span className="md-what">
+                      {STREET_LETTER[dd.street]} · {SHORT_ACT[a.type]}{amt}
+                    </span>
+                    <span className="md-why">{dd.note ? <SuitText text={dd.note} /> : <span className="muted">{VERDICT_LABEL[dd.verdict]}</span>}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
     </div>
   );
 
