@@ -905,3 +905,17 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .replay-note.correct { border-left-color: var(--good); }
 .replay-note.questionable { border-left-color: var(--gold-2); }
 .replay-note.mistake { border-left-color: var(--bad); }
+/* Replay timeline: a row of tiles, street dividers lettered */
+.replay-controls .grow { flex: 1; }
+.tiles { display: flex; gap: 2px; background: var(--bg-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+.tile { flex: 1 1 0; min-width: 6px; height: 22px; border: 0; border-radius: 3px; background: var(--panel-2); cursor: pointer; padding: 0; position: relative; }
+.tile:hover { background: var(--panel-3, #3a3f3c); }
+.tile.past { background: #4a4f4c; }
+.tile.me { box-shadow: inset 0 -3px 0 var(--gold-2); }
+.tile.correct { box-shadow: inset 0 -3px 0 var(--good); }
+.tile.questionable { box-shadow: inset 0 -3px 0 var(--gold-2), inset 0 0 0 1px var(--gold-2); }
+.tile.mistake { box-shadow: inset 0 -3px 0 var(--bad), inset 0 0 0 1px var(--bad); }
+.tile.on { background: var(--gold); }
+.tile.divider { flex: 0 0 22px; background: #111; color: #f3efe6; font-weight: 900; font-size: 0.72rem; display: grid; place-items: center; }
+.tile.divider.on { background: var(--gold); color: #111; }
+.tile.end { flex: 0 0 22px; }

@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PlayingCard } from '../components/PlayingCard';
+import { Seg } from '../components/ui';
 import { parseCard, toPlaying, type HCard } from './cards';
 import { heroOf, type Hand, type HandAction, type Street } from './history';
 import { VERDICT_LABEL, type HandGrade } from './grade';
@@ -136,12 +137,46 @@ function seatXY(n: number, i: number): { left: number; top: number; bx: number; 
   return { left: 50 + 42 * cos, top: 48 + 40 * sin, bx: 50 + 27 * cos, by: 47 + 24 * sin };
 }
 
+type PlayMode = 'manual' | 'slow' | 'fast';
+const PLAY_KEY = 'bjlab.replay.play';
+const PLAY_MS: Record<Exclude<PlayMode, 'manual'>, number> = { slow: 1800, fast: 650 };
+const STREET_LETTER: Record<Street, string> = { preflop: 'P', flop: 'F', turn: 'T', river: 'R' };
+
 /** `side` lays out the analysis (decision notes and the step list) in a panel of its own; without it, the analysis goes under the table. */
 export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade | null; side?: (analysis: ReactNode) => ReactNode }) {
   const steps = useMemo(() => buildSteps(hand), [hand]);
   const [k, setK] = useState(0);
   const s = useMemo(() => stateAt(hand, steps, k), [hand, steps, k]);
   const last = steps.length - 1;
+  const [play, setPlayState] = useState<PlayMode>(() => {
+    try {
+      const v = localStorage.getItem(PLAY_KEY);
+      return v === 'slow' || v === 'fast' ? v : 'manual';
+    } catch {
+      return 'manual';
+    }
+  });
+  const [playing, setPlaying] = useState(false);
+  const setPlay = (m: PlayMode) => {
+    setPlayState(m);
+    setPlaying(m !== 'manual');
+    if (m !== 'manual' && k === last) setK(0);
+    try {
+      localStorage.setItem(PLAY_KEY, m);
+    } catch {
+      /* ignore */
+    }
+  };
+  // Autoplay: one step per tick; stops at the end.
+  useEffect(() => {
+    if (!playing || play === 'manual') return;
+    if (k >= last) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => setK((x) => Math.min(last, x + 1)), PLAY_MS[play]);
+    return () => window.clearTimeout(id);
+  }, [playing, play, k, last]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -232,13 +267,60 @@ export function Replayer({ hand, grade, side }: { hand: Hand; grade: HandGrade |
         <button className="btn small" onClick={() => setK(Math.max(0, k - 1))} disabled={k === 0} aria-label="Previous">
           ◀
         </button>
-        <input type="range" min={0} max={last} value={k} onChange={(e) => setK(Number(e.target.value))} aria-label="Step" />
-        <button className="btn small primary" onClick={() => setK(Math.min(last, k + 1))} disabled={k === last} aria-label="Next">
-          ▶
-        </button>
+        {play === 'manual' ? (
+          <button className="btn small primary" onClick={() => setK(Math.min(last, k + 1))} disabled={k === last} aria-label="Next">
+            ▶
+          </button>
+        ) : (
+          <button
+            className="btn small primary"
+            onClick={() => {
+              if (!playing && k === last) setK(0);
+              setPlaying((p) => !p);
+            }}
+            aria-label={playing ? 'Pause' : 'Play'}
+          >
+            {playing ? '⏸' : '▶'}
+          </button>
+        )}
         <button className="btn small" onClick={() => setK(last)} disabled={k === last} aria-label="Last">
           ⏭
         </button>
+        <span className="grow" />
+        <Seg
+          label="Autoplay"
+          value={play}
+          onChange={setPlay}
+          options={[
+            { value: 'manual', label: 'Manual' },
+            { value: 'slow', label: 'Slow' },
+            { value: 'fast', label: 'Fast' },
+          ]}
+        />
+      </div>
+
+      <div className="tiles" role="group" aria-label="Timeline">
+        {steps.map((st, j) => {
+          if (st.kind === 'start') return null;
+          if (st.kind === 'street')
+            return (
+              <button key={j} className={`tile divider ${j === k ? 'on' : ''}`} onClick={() => setK(j)} title={st.street}>
+                {STREET_LETTER[st.street]}
+              </button>
+            );
+          const a = st.kind === 'act' ? hand.actions[st.i] : null;
+          const d = st.kind === 'act' ? grade?.decisions.find((x) => x.index === st.i) : undefined;
+          const label = st.kind === 'end' ? 'Result' : `${a!.player === hand.hero ? 'You' : a!.player} ${VERB[a!.type]}`;
+          return (
+            <button
+              key={j}
+              className={`tile ${j === k ? 'on' : j < k ? 'past' : ''} ${a?.player === hand.hero ? 'me' : ''} ${d && d.verdict !== 'fine' ? d.verdict : ''} ${st.kind === 'end' ? 'end' : ''}`}
+              onClick={() => setK(j)}
+              title={label}
+              aria-label={label}
+            />
+          );
+        })}
       </div>
     </div>
   );
