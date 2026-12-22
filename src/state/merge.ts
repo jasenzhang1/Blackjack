@@ -4,10 +4,10 @@
  */
 import { mergeHoldem, type HoldemStats } from '../holdem/progress';
 import type { SessionReport } from '../table/report';
-import type { CellStat, DrillResult, QuizAttempt, TrainerStats, WatchStats } from './progress';
+import type { CellStat, DailyLog, DrillResult, QuizAttempt, TrainerStats, WatchStats } from './progress';
 
 /** Keys synced to the account. Sessions are stored separately (one cloud document each). */
-export const SYNC_KEYS = ['rules', 'prefs', 'cells', 'quiz', 'trainer', 'drills', 'watch', 'holdem', 'holdemPaint', 'holdemSessions', 'sessions'] as const;
+export const SYNC_KEYS = ['rules', 'prefs', 'cells', 'daily', 'quiz', 'trainer', 'drills', 'watch', 'holdem', 'holdemPaint', 'holdemSessions', 'sessions'] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 export type Blob = Partial<Record<SyncKey, unknown>>;
 
@@ -28,6 +28,20 @@ function mergeCells(a: Cells = {}, b: Cells = {}): Cells {
   return out;
 }
 
+/** Per day and section, the record with more decisions already holds the other (same device history). */
+function mergeDaily(a?: DailyLog, b?: DailyLog): DailyLog | undefined {
+  if (!a || !b) return a ?? b;
+  const days: DailyLog['days'] = {};
+  for (const src of [a, b])
+    for (const [d, secs] of Object.entries(src.days)) {
+      const dst = (days[d] ??= {});
+      for (const [s, v] of Object.entries(secs) as [keyof typeof secs, NonNullable<(typeof secs)[keyof typeof secs]>][]) if (!dst[s] || v.n > dst[s]!.n) dst[s] = v;
+    }
+  const resetAt: NonNullable<DailyLog['resetAt']> = { ...a.resetAt };
+  for (const [s, t] of Object.entries(b.resetAt ?? {}) as [keyof typeof resetAt, number][]) resetAt[s] = Math.max(resetAt[s] ?? 0, t);
+  return { start: Math.min(a.start, b.start), days, resetAt };
+}
+
 function unionBy<T>(a: T[] = [], b: T[] = [], key: (x: T) => string, keepNewer: (x: T, y: T) => T = (x) => x): T[] {
   const m = new Map<string, T>();
   for (const x of [...a, ...b]) {
@@ -44,6 +58,7 @@ export function mergeData(local: Blob, cloud: Blob): Blob {
   out.rules = cloud.rules ?? local.rules;
   out.prefs = cloud.prefs ?? local.prefs;
   out.cells = mergeCells(local.cells as Cells, cloud.cells as Cells);
+  out.daily = mergeDaily(local.daily as DailyLog | undefined, cloud.daily as DailyLog | undefined);
   out.quiz = unionBy(local.quiz as QuizAttempt[], cloud.quiz as QuizAttempt[], (q) => `${q.date}|${q.scope}`)
     .sort((x, y) => x.date - y.date)
     .slice(-200);

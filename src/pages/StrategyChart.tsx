@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ACCURACY_RAMP, BLUE_RAMP, inkOn, rampColor } from '../components/charts';
 import { ProofDrawer } from '../components/ProofDrawer';
+import { PracticeCard } from '../components/PracticeCard';
 import { ActionLegend, StrategyGrid, type CellView } from '../components/StrategyGrid';
 import { Modal, Progress, Seg, codeFill, codeFillClass, fmtEV } from '../components/ui';
 import { type Rank } from '../engine/cards';
@@ -241,8 +242,9 @@ export function ChartPage({ mistakes }: { mistakes: boolean }) {
             </div>
             <div className="stack" style={{ gap: 18 }}>
               {sections.map((s) => (
-                <div key={s.id} className={`chart-sec ${s.id === tab ? 'on' : ''}`}>
+                <div key={s.id} className={`chart-sec ${s.id === tab ? 'on' : ''} ${mistakes ? 'with-card' : ''}`}>
                   <StrategyGrid caption={s.caption} rows={s.rows} cell={render} selected={sel} onCell={(row, up) => setSel(cellKey(row, up))} />
+                  {mistakes && <PracticeCard section={s.id} rows={s.rows} stats={stats} view={sub} version={statsVersion} />}
                 </div>
               ))}
             </div>

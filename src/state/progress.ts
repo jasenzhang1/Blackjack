@@ -41,6 +41,7 @@ export function recordCell(rkey: string, cell: string, correct: boolean, miss?: 
   s.attempts++;
   if (correct) s.correct++;
   s.last = Date.now();
+  logDay(cell, { n: 1, ok: correct ? 1 : 0 });
   if (!correct && miss) {
     const k = `${miss.situation}|${miss.taken}|${miss.correct}`;
     const x = ((s.misses ??= {})[k] ??= { ...miss, n: 0, last: 0 });
@@ -60,6 +61,7 @@ export function recordCellTime(rkey: string, cell: string, situation: Situation,
   x.n++;
   x.ms += Math.round(ms);
   save('cells', all);
+  logDay(cell, { timed: 1, ms: Math.round(ms) });
 }
 
 export function cellStats(rkey: string): Record<string, CellStat> {
@@ -70,6 +72,7 @@ export function cellStats(rkey: string): Record<string, CellStat> {
 export function resetCellStats(rkey: string, rows: string[]): void {
   const all = load<CellStore>('cells', {});
   const m = all[rkey];
+  resetDaily(rows);
   if (!m) return;
   const set = new Set(rows);
   for (const k of Object.keys(m)) if (set.has(k.split('|')[0])) delete m[k];
@@ -162,4 +165,79 @@ export function getWatchStats(): WatchStats {
 
 export function saveWatchStats(s: WatchStats): void {
   save('watch', s);
+}
+
+// ---- practice by day (chart sections) -----------------------------------------------------------
+
+export type Section = 'hard' | 'soft' | 'pair';
+export interface DayStat {
+  /** Graded decisions. */
+  n: number;
+  ok: number;
+  /** Correct answers that were timed, and their total time. */
+  timed?: number;
+  ms?: number;
+}
+export interface DailyLog {
+  /** When this log started (Grid Quiz results from before it fill in earlier days). */
+  start: number;
+  days: Record<string, Partial<Record<Section, DayStat>>>;
+  /** When each section's progress was last reset. */
+  resetAt?: Partial<Record<Section, number>>;
+}
+
+/** Local calendar day, YYYY-MM-DD. */
+export function dayKey(t: number): string {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const sectionOf = (cell: string): Section => (cell[0] === 'S' ? 'soft' : cell[0] === 'P' ? 'pair' : 'hard');
+
+function loadDaily(): DailyLog {
+  return load<DailyLog>('daily', { start: Date.now(), days: {} });
+}
+
+function logDay(cell: string, add: Partial<DayStat>): void {
+  const log = loadDaily();
+  const day = (log.days[dayKey(Date.now())] ??= {});
+  const s = (day[sectionOf(cell)] ??= { n: 0, ok: 0 });
+  s.n += add.n ?? 0;
+  s.ok += add.ok ?? 0;
+  if (add.timed) {
+    s.timed = (s.timed ?? 0) + add.timed;
+    s.ms = (s.ms ?? 0) + (add.ms ?? 0);
+  }
+  save('daily', log);
+}
+
+/** Practice per day for one section, including Grid Quiz results from before the log began. */
+export function dailyFor(section: Section): Map<string, DayStat> {
+  const log = loadDaily();
+  const out = new Map<string, DayStat>();
+  const reset = log.resetAt?.[section] ?? 0;
+  for (const q of listQuizAttempts()) {
+    if (q.scope !== section || q.date >= log.start || q.date < reset) continue;
+    const k = dayKey(q.date);
+    const s = out.get(k) ?? { n: 0, ok: 0 };
+    s.n += q.total;
+    s.ok += q.correct;
+    out.set(k, s);
+  }
+  for (const [k, day] of Object.entries(log.days)) {
+    const s = day[section];
+    if (!s) continue;
+    const cur = out.get(k);
+    out.set(k, cur ? { ...s, n: cur.n + s.n, ok: cur.ok + s.ok } : { ...s });
+  }
+  return out;
+}
+
+function resetDaily(rows: string[]): void {
+  const log = loadDaily();
+  const secs = new Set(rows.map(sectionOf));
+  for (const day of Object.values(log.days)) for (const s of secs) delete day[s];
+  log.resetAt ??= {};
+  for (const s of secs) log.resetAt[s] = Date.now();
+  save('daily', log);
 }
