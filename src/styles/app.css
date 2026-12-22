@@ -42,7 +42,7 @@
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
   --cw: 64px; /* playing card width */
 }
@@ -53,7 +53,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -252,6 +252,7 @@ small, .small { font-size: 0.85rem; }
 .btn.act.P { background: var(--split); }
 .btn.act.R { background: var(--surrender); color: #fff; }
 .btn.act.R .kbd { border-color: rgba(255,255,255,0.25); }
+@media (hover: none) and (pointer: coarse) { .kbd { display: none !important; } }
 .btn.act:hover:not(:disabled) { filter: brightness(1.1); }
 
 select, input[type='number'], input[type='text'] {
