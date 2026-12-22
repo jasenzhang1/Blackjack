@@ -9,6 +9,7 @@ import { ACTION_NAMES, type Action } from '../engine/ev';
 import type { GameAvail, Seat, Table } from '../engine/game';
 import { describeHand, handValue, isBlackjack } from '../engine/hand';
 import { canDoubleTotal, type Rules } from '../engine/rules';
+import { useSettings } from '../state/settings';
 import type { CountCheck } from './report';
 import type { CountPrompt, Feedback, TableGame } from './useTableGame';
 
@@ -29,6 +30,7 @@ function chipFor(amount: number): number {
 }
 
 function SeatView({ seat, table, human, showResult, noMoney }: { seat: Seat; table: Table; human: boolean; showResult: boolean; noMoney?: boolean }) {
+  const { showTotals } = useSettings().prefs;
   const p = seat.player;
   const turn = table.turn && table.turn.seat === seat.index;
   if (!p) return <div className="seat empty bot-seat" aria-hidden />;
@@ -39,7 +41,7 @@ function SeatView({ seat, table, human, showResult, noMoney }: { seat: Seat; tab
           const active = turn && table.turn!.hand === i && table.phase === 'playing';
           return (
             <div key={i} className={`seat-hand ${active ? 'active' : ''}`}>
-              <HandView cards={h.cards} size={human ? undefined : 'sm'} />
+              <HandView cards={h.cards} size={human ? undefined : 'sm'} showTotal={showTotals} />
               <div className="row tight" style={{ justifyContent: 'center' }}>
                 {noMoney ? (
                   h.doubled && <span className="betspot">Doubled</span>
@@ -76,6 +78,7 @@ function SeatView({ seat, table, human, showResult, noMoney }: { seat: Seat; tab
 
 export function TableView({ game, humanSeat, showDecks = false, label = 'Blackjack pays 3 to 2', noMoney = false }: { game: TableGame; humanSeat: number | null; showDecks?: boolean; label?: string | null; noMoney?: boolean }) {
   const t = game.t;
+  const { showTotals } = useSettings().prefs;
   const holeDown = t.dealer.length >= 2 && !t.holeRevealed;
   const shoeFrac = t.shoe.length / t.shoeSize;
   const trayFrac = t.discards.length / t.shoeSize;
@@ -94,7 +97,7 @@ export function TableView({ game, humanSeat, showDecks = false, label = 'Blackja
         )}
         <div className="dealer">
           <span className="label">Dealer</span>
-          {t.dealer.length ? <HandView cards={t.dealer} holeDown={holeDown} /> : <div className="pcard ghost" />}
+          {t.dealer.length ? <HandView cards={t.dealer} holeDown={holeDown} showTotal={showTotals} /> : <div className="pcard ghost" />}
         </div>
         {t.replacement ? <div className="shoe-box" /> : (
           <div className="shoe-box" title="Shoe">

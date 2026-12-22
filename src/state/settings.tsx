@@ -21,6 +21,8 @@ export interface Prefs {
   showRepeatedRows: boolean;
   /** Strategy popup: expected value bars, or the full distribution of outcomes. */
   playView: 'ev' | 'dist';
+  /** Show hand totals on the blackjack tables (off: only the cards). */
+  showTotals: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -32,6 +34,7 @@ export const DEFAULT_PREFS: Prefs = {
   reduceMotion: false,
   showRepeatedRows: false,
   playView: 'ev',
+  showTotals: true,
 };
 
 interface SettingsValue {

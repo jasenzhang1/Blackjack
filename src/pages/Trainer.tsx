@@ -125,7 +125,7 @@ function makeRig(table: StrategyTable, filter: Filter, seed: number): (() => Ran
 }
 
 export default function Trainer() {
-  const { rules, prefs } = useSettings();
+  const { rules, prefs, setPrefs } = useSettings();
   const { table, progress } = useStrategy(rules);
   const [filter, setFilterState] = useState<Filter>(() => {
     const v = load<unknown>(FILTER_KEY, 'all');
@@ -268,6 +268,9 @@ export default function Trainer() {
               </button>
             ))}
           </div>
+          <button className={`btn small ${prefs.showTotals ? 'ghost' : 'primary'}`} aria-pressed={!prefs.showTotals} onClick={() => setPrefs({ showTotals: !prefs.showTotals })} title={prefs.showTotals ? 'Hide hand totals' : 'Show hand totals'}>
+            {prefs.showTotals ? 'Totals on' : 'Totals off'}
+          </button>
           <button className="btn small ghost" onClick={() => setOptsOpen(true)} title="Practice settings">
             ⚙ {QUICK.some((q) => q.value === filter) || filter === 'all' ? 'More' : filterLabel}
           </button>
