@@ -71,7 +71,7 @@ const ROUTES: Record<string, React.ComponentType> = {
 
 const GROUPS: { label: string; prefix: string; items: { to: string; label: string }[] }[] = [
   {
-    label: 'Strategy',
+    label: 'Basic Strategy',
     prefix: '/strategy',
     items: [
       { to: '/strategy', label: 'Strategy Chart' },
