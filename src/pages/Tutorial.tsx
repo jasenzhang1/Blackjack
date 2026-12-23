@@ -1,11 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { AuthModal } from '../components/Account';
+import type { ReactNode } from 'react';
 import { HandView, PlayingCard } from '../components/PlayingCard';
-import { Tag, useKeys } from '../components/ui';
+import { Quiz, Term, TutorialShell, type TutorialStep } from '../components/TutorialShell';
+import { Tag } from '../components/ui';
 import { faceRank, type Card, type Face, type Suit } from '../engine/cards';
-import { Link, navigate } from '../router';
-import { useCloud } from '../state/cloud';
-import { markTutorialDone, tutorialNext } from '../state/tutorial';
 
 let nextId = 1;
 const c = (face: Face, suit: Suit): Card => ({ id: nextId++, face, suit, rank: faceRank(face) });
@@ -31,24 +28,6 @@ function Felt({ dealer, you, holeDown, note }: { dealer?: Card[]; you?: Card[]; 
   );
 }
 
-/** One multiple-choice check. */
-function Quiz({ q, options, answer, why }: { q: ReactNode; options: string[]; answer: string; why: ReactNode }) {
-  const [pick, setPick] = useState<string | null>(null);
-  return (
-    <div className="tut-quiz">
-      <div className="tut-q">{q}</div>
-      <div className="row tight">
-        {options.map((o) => (
-          <button key={o} className={`btn ${pick === o ? (o === answer ? 'right' : 'wrong') : ''}`} onClick={() => setPick(o)} disabled={pick === answer}>
-            {o}
-          </button>
-        ))}
-      </div>
-      {pick && <div className={`small ${pick === answer ? 'good' : 'bad'}`}>{pick === answer ? <>Right. {why}</> : 'Not quite. Try again.'}</div>}
-    </div>
-  );
-}
-
 function Move({ a, name, children }: { a: string; name: string; children: ReactNode }) {
   return (
     <div className="tut-move">
@@ -61,18 +40,7 @@ function Move({ a, name, children }: { a: string; name: string; children: ReactN
   );
 }
 
-function Term({ k, children }: { k: string; children: ReactNode }) {
-  return (
-    <div className="tut-term">
-      <span className="chip gold">{k}</span>
-      <span className="text-2">{children}</span>
-    </div>
-  );
-}
-
-type Step = { title: string; body: ReactNode };
-
-const STEPS: Step[] = [
+const STEPS: TutorialStep[] = [
   {
     title: 'The goal',
     body: (
@@ -272,142 +240,6 @@ const STEPS: Step[] = [
   },
 ];
 
-const LAST = STEPS.length; // the account step comes after the lessons
-
 export default function Tutorial() {
-  const next = tutorialNext(); // set on a first visit; null when opened from the site
-  const { user } = useCloud();
-  const [step, setStep] = useState(0);
-  const [auth, setAuth] = useState<'signin' | 'create' | null>(null);
-  const [warned, setWarned] = useState(false);
-
-  const finish = () => {
-    markTutorialDone();
-    if (next) window.location.replace(`#${next}`);
-    else navigate('/blackjack');
-  };
-
-  // Signing in on a first visit (in the dialog, or back from Google's redirect) ends the tutorial.
-  useEffect(() => {
-    if (next && user) finish();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
-
-  const go = (s: number) => {
-    setStep(Math.max(0, Math.min(LAST, s)));
-    window.scrollTo({ top: 0 });
-  };
-  // On a first visit, skipping still ends on the account step; from the site it just leaves.
-  const skip = () => (next && !user ? go(LAST) : finish());
-
-  useKeys(
-    (k) => {
-      if (auth) return;
-      if (k === 'arrowright' && step < LAST) go(step + 1);
-      if (k === 'arrowleft' && step > 0) go(step - 1);
-    },
-    [step, auth],
-  );
-
-  const lesson = step < LAST ? STEPS[step] : null;
-
-  return (
-    <div className="tutorial">
-      <header className="tut-top">
-        <span className="brand">
-          <span className="brand-mark">♠</span>
-          <span className="brand-text">Blackjack Lab</span>
-        </span>
-        <div className="tut-dots" aria-hidden>
-          {[...STEPS, null].map((_, i) => (
-            <span key={i} className={i === step ? 'on' : i < step ? 'done' : ''} />
-          ))}
-        </div>
-        {step < LAST ? (
-          <button className="btn small ghost" onClick={skip}>
-            Skip tutorial
-          </button>
-        ) : (
-          <span />
-        )}
-      </header>
-
-      <main className="tut-body">
-        {lesson ? (
-          <>
-            <div className="tut-step muted small">
-              {step + 1} / {STEPS.length}
-            </div>
-            <h1>{lesson.title}</h1>
-            <div key={step} className="tut-content">
-              {lesson.body}
-            </div>
-          </>
-        ) : user ? (
-          <>
-            <h1>You're ready</h1>
-            <p className="text-2">Signed in as {user.email ?? user.name}. Your progress is saved to your account.</p>
-            <div className="row" style={{ marginTop: 20 }}>
-              <button className="btn primary big" onClick={finish}>
-                Start
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1>Save your progress</h1>
-            <p className="text-2">Create a free account to keep your stats, mistakes and sessions on every device.</p>
-            <div className="stack tut-account">
-              <button className="btn primary big" onClick={() => setAuth('create')}>
-                Create account
-              </button>
-              <button className="btn big" onClick={() => setAuth('signin')}>
-                I have an account
-              </button>
-              {!warned ? (
-                <button className="btn ghost" onClick={() => setWarned(true)}>
-                  Skip for now
-                </button>
-              ) : (
-                <div className="callout bad">
-                  <strong>Your progress won't be saved.</strong> Without an account it stays only in this browser, and it's gone if you clear your browsing data or switch
-                  devices.
-                  <div className="row" style={{ marginTop: 12 }}>
-                    <button className="btn" onClick={finish}>
-                      Continue without an account
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </main>
-
-      {step < LAST && (
-        <footer className="tut-foot">
-          <button className="btn" onClick={() => go(step - 1)} disabled={step === 0}>
-            ← Back
-          </button>
-          <button className="btn primary" onClick={() => go(step + 1)}>
-            {step === LAST - 1 ? 'Finish' : 'Next →'}
-          </button>
-        </footer>
-      )}
-      {step === LAST && (
-        <footer className="tut-foot">
-          <button className="btn" onClick={() => go(LAST - 1)}>
-            ← Back
-          </button>
-          {!next && (
-            <Link to="/blackjack" className="btn ghost">
-              Close
-            </Link>
-          )}
-        </footer>
-      )}
-
-      {auth && <AuthModal initialMode={auth} onClose={() => setAuth(null)} />}
-    </div>
-  );
+  return <TutorialShell game="blackjack" steps={STEPS} hub="/blackjack" />;
 }

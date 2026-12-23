@@ -1026,3 +1026,22 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .rx-glossary dt { font-weight: 700; }
 .rx-glossary dd { margin: 2px 0 0; color: var(--text-2); font-size: 0.92rem; }
 @media (max-width: 700px) { .rx-glossary { grid-template-columns: 1fr; } }
+
+/* Hold'em tutorial */
+.tut-ranks { display: flex; flex-direction: column; gap: 6px; }
+.tut-rank { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--border); }
+.tut-rank-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-3); font-size: 0.78rem; font-weight: 800; color: var(--gold-2); }
+.tut-rank .hand.spread .pcard + .pcard { margin-left: 3px; }
+.tut-seats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 4px 0 16px; }
+.tut-pos { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; line-height: 1.2; }
+.tut-streets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tut-streets > div { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--border); }
+.tut-streets .hand.spread .pcard + .pcard { margin-left: 3px; }
+.tut-action { grid-template-columns: 64px 1fr; align-items: center; }
+.tut-key { font-weight: 800; color: var(--gold-2); }
+@media (max-width: 560px) {
+  .tut-rank { grid-template-columns: 26px minmax(0, 1fr); }
+  .tut-rank .hand { grid-column: 2; }
+  .tut-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tut-streets { grid-template-columns: 1fr; }
+}

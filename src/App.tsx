@@ -4,7 +4,7 @@ import { GuestReminder } from './components/GuestReminder';
 import { RulesDialog, SettingsButtons } from './components/RulesDialog';
 import { Link, useRoute } from './router';
 import { useSettings } from './state/settings';
-import { TUTORIAL_PATH, needsTutorial, redirectToTutorial, tutorialDone } from './state/tutorial';
+import { TUTORIALS, TUTORIAL_PATHS, gameOf, needsTutorial, redirectToTutorial } from './state/tutorial';
 
 const Home = lazy(() => import('./pages/Home'));
 const BlackjackHub = lazy(() => import('./pages/Games').then((m) => ({ default: m.BlackjackHub })));
@@ -23,6 +23,7 @@ const Reports = lazy(() => import('./pages/Reports'));
 const RulesLab = lazy(() => import('./pages/RulesLab'));
 const RulesExplained = lazy(() => import('./pages/RulesExplained'));
 const Tutorial = lazy(() => import('./pages/Tutorial'));
+const HoldemTutorial = lazy(() => import('./pages/holdem/Tutorial'));
 const HouseEdge = lazy(() => import('./pages/HouseEdge'));
 const MathPage = lazy(() => import('./pages/MathPage'));
 const About = lazy(() => import('./pages/About'));
@@ -58,7 +59,8 @@ const ROUTES: Record<string, React.ComponentType> = {
   '/reports': Reports,
   '/rules': RulesLab,
   '/learn/rules': RulesExplained,
-  [TUTORIAL_PATH]: Tutorial,
+  [TUTORIALS.blackjack.path]: Tutorial,
+  [TUTORIALS.holdem.path]: HoldemTutorial,
   '/house-edge': HouseEdge,
   '/math': MathPage,
   '/about': About,
@@ -83,7 +85,8 @@ const GROUPS: { label: string; prefix: string; items: { to: string; label: strin
     label: 'Learn',
     prefix: '/learn',
     items: [
-      { to: TUTORIAL_PATH, label: 'Tutorial' },
+      { to: TUTORIALS.blackjack.path, label: 'Blackjack tutorial' },
+      { to: TUTORIALS.holdem.path, label: "Hold'em tutorial" },
       { to: '/learn/rules', label: 'Rules Explained' },
     ],
   },
@@ -120,6 +123,7 @@ const GROUPS: { label: string; prefix: string; items: { to: string; label: strin
     label: "Hold'em",
     prefix: '/holdem',
     items: [
+      { to: TUTORIALS.holdem.path, label: 'Tutorial' },
       { to: '/holdem', label: 'Training rooms' },
       { to: '/holdem/preflop', label: 'Preflop ranges' },
       { to: '/holdem/pot-odds', label: 'Pot odds' },
@@ -201,20 +205,20 @@ export default function App() {
     window.addEventListener('bjlab-sync', on);
     return () => window.removeEventListener('bjlab-sync', on);
   }, []);
-  // First visit: the tutorial comes before the rest of the site (it can be skipped). An OAuth
+  // First visit to a game: its tutorial comes before its pages (it can be skipped). An OAuth
   // return ("?code=") is left alone so the sign-in can finish.
-  const [firstVisit] = useState(needsTutorial);
-  const gated = firstVisit && path !== TUTORIAL_PATH && !tutorialDone() && !window.location.search.includes('code=');
+  const game = gameOf(path);
+  const gated = game !== null && needsTutorial(game) && !window.location.search.includes('code=');
   useEffect(() => {
-    if (gated) redirectToTutorial(path);
-  }, [gated, path]);
+    if (gated && game) redirectToTutorial(game, path);
+  }, [gated, game, path]);
   if (gated) return null;
-  if (path === TUTORIAL_PATH) {
+  if (TUTORIAL_PATHS.includes(path)) {
     // The tutorial has the screen to itself: no menus or footer.
     return (
       <div className={`app ${prefs.reduceMotion ? 'reduce-motion' : ''}`}>
         <Suspense fallback={<div className="page muted">Loading…</div>}>
-          <Tutorial />
+          <Page />
         </Suspense>
       </div>
     );

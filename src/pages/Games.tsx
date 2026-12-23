@@ -46,6 +46,7 @@ const HOLDEM: Group[] = [
   {
     label: 'Learn',
     tiles: [
+      { to: '/learn/holdem', label: 'Tutorial', icon: '▶' },
       { to: '/holdem', label: 'Training Rooms', icon: '⌂' },
       { to: '/holdem/preflop', label: 'Preflop Ranges', icon: '▤' },
       { to: '/holdem/pot-odds', label: 'Pot Odds', icon: '%' },
