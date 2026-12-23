@@ -530,45 +530,43 @@ details.acc > .acc-body { padding: 0 0 12px; }
 .hero-cards .pcard { --cw: 108px; }
 .hero-cards .pcard + .pcard { margin-left: -46px; transform: rotate(9deg) translateY(10px); }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } .hero-cards { display: none; } }
-.track { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
-@media (max-width: 900px) { .track { grid-template-columns: 1fr; } }
-/* Home-page launcher: big buttons for every game and lesson, shown instead of the hero and track
-   cards on phones and tablets. */
-.launcher { display: none; padding-top: 18px; }
-.launcher h1 { font-size: 1.6rem; margin-bottom: 4px; }
-.launcher h1 em { font-style: normal; color: var(--gold-2); }
-.launcher-group { margin-top: 18px; }
-.launcher-group h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px; }
-.launcher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.launch-btn {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 64px;
-  padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border-2);
-  color: var(--text); font: inherit; font-weight: 700; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+@media (max-width: 900px), (hover: none) and (pointer: coarse) { .hero { display: none; } }
+.room-card .step > span { line-height: 1; text-box: trim-both cap alphabetic; }
+
+/* Home: one door per game, side by side (stacked on narrow screens). */
+.doors { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 72vh; }
+.door { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 40px 20px; color: var(--text); transition: filter 0.15s; }
+.door:hover { text-decoration: none; filter: brightness(1.12); }
+.door h2 { margin: 0; font-size: 2.4rem; font-weight: 800; text-align: center; }
+.door.bj { background: radial-gradient(ellipse at 50% 30%, var(--felt-1), var(--felt-2) 75%); border-right: 6px solid var(--rail); }
+.door.he { background: radial-gradient(ellipse at 50% 30%, #3a1a1f, #1a0c0f 75%); }
+.door-cards { display: flex; transform: rotate(-4deg); transition: transform 0.2s; }
+.door:hover .door-cards { transform: rotate(-4deg) translateY(-6px); }
+.door-cards .pcard { --cw: 120px; }
+.door-cards .pcard + .pcard { margin-left: -50px; transform: rotate(12deg) translateY(10px); }
+@media (max-width: 700px) {
+  .doors { grid-template-columns: 1fr; }
+  .door { gap: 18px; }
+  .door.bj { border-right: 0; border-bottom: 6px solid var(--rail); }
+  .door h2 { font-size: 1.9rem; }
+  .door-cards .pcard { --cw: 84px; }
+  .door-cards .pcard + .pcard { margin-left: -34px; }
 }
-.launch-btn:hover, .launch-btn:active { border-color: var(--gold); background: var(--panel-2); text-decoration: none; }
-.launch-btn .sub { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
-/* Home page: one clearly separated section per game. */
-.game-section { margin-top: 34px; padding: 22px; border-radius: 20px; border: 1px solid var(--border-2); background: linear-gradient(160deg, rgba(15, 74, 49, 0.35), transparent 60%); }
-.game-section:first-child { margin-top: 18px; }
-.game-section.holdem { background: linear-gradient(160deg, rgba(120, 40, 40, 0.3), transparent 60%); }
-.game-head { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px solid var(--border-2); }
-.game-head h2 { margin: 0; font-size: 1.7rem; }
-.game-icon { font-size: 1.6rem; color: var(--gold); line-height: 1; }
-.game-section .hero { padding-top: 14px; }
-.launcher .game-section { padding: 16px; }
-.launcher .game-section + .game-section { margin-top: 22px; }
-.launcher .game-section:nth-child(2) { background: linear-gradient(160deg, rgba(120, 40, 40, 0.3), transparent 60%); }
-@media (max-width: 900px), (hover: none) and (pointer: coarse) {
-  .launcher { display: block; }
-  .hero, section.track, .desk-only { display: none; }
-}
-.track-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
-.track-card .step { width: 32px; height: 32px; border-radius: 50%; background: var(--felt-2); color: var(--gold); display: grid; place-items: center; font-weight: 800; box-shadow: inset 0 0 0 1px #2d6b4c; }
-.track-card .step > span, .room-card .step > span { line-height: 1; text-box: trim-both cap alphabetic; }
-.track-card ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.track-card li a { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--border); color: var(--text); }
-.track-card li a:hover { border-color: var(--gold); text-decoration: none; }
-.track-card li a span { color: var(--muted); font-size: 0.82rem; }
+
+/* Game hubs: every page of a game as an icon tile. */
+.hub h1 { display: flex; align-items: center; gap: 12px; margin: 8px 0 6px; }
+.hub-suit { color: var(--gold); }
+.hub.he .hub-suit { color: #f08a8a; }
+.hub section { margin-top: 26px; }
+.hub h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin: 0 0 14px; }
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 20px 12px; }
+.app-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; background: none; border: 0; font: inherit; font-size: 0.85rem; font-weight: 600; line-height: 1.25; text-align: center; color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-tile:hover { text-decoration: none; color: var(--text); }
+.app-icon { width: 72px; height: 72px; border-radius: 18px; display: grid; place-items: center; font-size: 1.7rem; font-weight: 700; background: var(--panel-2); border: 1px solid var(--border-2); color: var(--gold); transition: border-color 0.15s, transform 0.15s; }
+.app-tile:hover .app-icon { border-color: var(--gold); transform: translateY(-2px); }
+.hub.he .app-icon { background: #2a1519; border-color: #4a262c; color: #f08a8a; }
+.hub.he .app-tile:hover .app-icon { border-color: #f08a8a; }
+@media (max-width: 500px) { .app-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .app-icon { width: 62px; height: 62px; border-radius: 16px; font-size: 1.45rem; } }
 
 /* ---------- lessons ---------- */
 .lesson-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 20px; align-items: start; }

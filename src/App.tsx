@@ -6,6 +6,8 @@ import { Link, useRoute } from './router';
 import { useSettings } from './state/settings';
 
 const Home = lazy(() => import('./pages/Home'));
+const BlackjackHub = lazy(() => import('./pages/Games').then((m) => ({ default: m.BlackjackHub })));
+const HoldemHub = lazy(() => import('./pages/Games').then((m) => ({ default: m.HoldemHub })));
 const StrategyChart = lazy(() => import('./pages/StrategyChart'));
 const MistakeChart = lazy(() => import('./pages/MistakeChart'));
 const GridQuiz = lazy(() => import('./pages/GridQuiz'));
@@ -38,6 +40,8 @@ const CoachUploads = lazy(() => import('./pages/holdem/coach/Uploads'));
 
 const ROUTES: Record<string, React.ComponentType> = {
   '/': Home,
+  '/blackjack': BlackjackHub,
+  '/poker': HoldemHub,
   '/strategy': StrategyChart,
   '/strategy/mistakes': MistakeChart,
   '/strategy/quiz': GridQuiz,
@@ -115,10 +119,18 @@ const GROUPS: { label: string; prefix: string; items: { to: string; label: strin
   },
 ];
 
+/** Where the phone/tablet back button goes: a lesson returns to its game's grid, a grid to Home. */
+function backTarget(path: string): { to: string; label: string } {
+  if (path === '/blackjack' || path === '/poker' || path === '/about' || path === '/contact') return { to: '/', label: 'Home' };
+  if (path.startsWith('/holdem')) return { to: '/poker', label: "Hold'em" };
+  return { to: '/blackjack', label: 'Blackjack' };
+}
+
 function TopNav() {
   const path = useRoute();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => setOpen(null), [path]);
+  const back = backTarget(path);
   return (
     <header className="topnav no-print">
       <div className="topnav-inner">
@@ -153,8 +165,8 @@ function TopNav() {
         <div className="topnav-right">
           {/* Phones and tablets get no dropdown menu: the home page lists every game and lesson as a button. */}
           {path !== '/' && (
-            <Link to="/" className="btn small home-btn">
-              ← Home
+            <Link to={back.to} className="btn small home-btn">
+              ← {back.label}
             </Link>
           )}
           <SettingsButtons />
