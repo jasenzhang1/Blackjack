@@ -4,6 +4,7 @@ import { GuestReminder } from './components/GuestReminder';
 import { RulesDialog, SettingsButtons } from './components/RulesDialog';
 import { Link, useRoute } from './router';
 import { useSettings } from './state/settings';
+import { TUTORIAL_PATH, needsTutorial, redirectToTutorial, tutorialDone } from './state/tutorial';
 
 const Home = lazy(() => import('./pages/Home'));
 const BlackjackHub = lazy(() => import('./pages/Games').then((m) => ({ default: m.BlackjackHub })));
@@ -20,6 +21,8 @@ const CountPlay = lazy(() => import('./pages/CountPlay'));
 const Casino = lazy(() => import('./pages/Casino'));
 const Reports = lazy(() => import('./pages/Reports'));
 const RulesLab = lazy(() => import('./pages/RulesLab'));
+const RulesExplained = lazy(() => import('./pages/RulesExplained'));
+const Tutorial = lazy(() => import('./pages/Tutorial'));
 const HouseEdge = lazy(() => import('./pages/HouseEdge'));
 const MathPage = lazy(() => import('./pages/MathPage'));
 const About = lazy(() => import('./pages/About'));
@@ -54,6 +57,8 @@ const ROUTES: Record<string, React.ComponentType> = {
   '/play': Casino,
   '/reports': Reports,
   '/rules': RulesLab,
+  '/learn/rules': RulesExplained,
+  [TUTORIAL_PATH]: Tutorial,
   '/house-edge': HouseEdge,
   '/math': MathPage,
   '/about': About,
@@ -74,6 +79,14 @@ const ROUTES: Record<string, React.ComponentType> = {
 };
 
 const GROUPS: { label: string; prefix: string; items: { to: string; label: string }[] }[] = [
+  {
+    label: 'Learn',
+    prefix: '/learn',
+    items: [
+      { to: TUTORIAL_PATH, label: 'Tutorial' },
+      { to: '/learn/rules', label: 'Rules Explained' },
+    ],
+  },
   {
     label: 'Basic Strategy',
     prefix: '/strategy',
@@ -188,6 +201,24 @@ export default function App() {
     window.addEventListener('bjlab-sync', on);
     return () => window.removeEventListener('bjlab-sync', on);
   }, []);
+  // First visit: the tutorial comes before the rest of the site (it can be skipped). An OAuth
+  // return ("?code=") is left alone so the sign-in can finish.
+  const [firstVisit] = useState(needsTutorial);
+  const gated = firstVisit && path !== TUTORIAL_PATH && !tutorialDone() && !window.location.search.includes('code=');
+  useEffect(() => {
+    if (gated) redirectToTutorial(path);
+  }, [gated, path]);
+  if (gated) return null;
+  if (path === TUTORIAL_PATH) {
+    // The tutorial has the screen to itself: no menus or footer.
+    return (
+      <div className={`app ${prefs.reduceMotion ? 'reduce-motion' : ''}`}>
+        <Suspense fallback={<div className="page muted">Loading…</div>}>
+          <Tutorial />
+        </Suspense>
+      </div>
+    );
+  }
   return (
     <div className={`app ${prefs.reduceMotion ? 'reduce-motion' : ''}`}>
       <TopNav />

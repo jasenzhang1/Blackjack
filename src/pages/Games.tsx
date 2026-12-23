@@ -6,6 +6,13 @@ type Group = { label: string; tiles: Tile[] };
 
 const BLACKJACK: Group[] = [
   {
+    label: 'Start Here',
+    tiles: [
+      { to: '/learn/tutorial', label: 'Tutorial', icon: '▶' },
+      { to: '/learn/rules', label: 'Rules Explained', icon: '§' },
+    ],
+  },
+  {
     label: 'Basic Strategy',
     tiles: [
       { to: '/strategy', label: 'Strategy Chart', icon: '▦' },

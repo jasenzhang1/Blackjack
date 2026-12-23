@@ -35,8 +35,8 @@ function GoogleSignIn({ busy, onRedirect, onError }: { busy: boolean; onRedirect
   return <div ref={ref} className="gsi-btn" />;
 }
 
-function AuthModal({ onClose }: { onClose: () => void }) {
-  const [mode, setMode] = useState<'signin' | 'create'>('signin');
+export function AuthModal({ onClose, initialMode = 'signin' }: { onClose: () => void; initialMode?: 'signin' | 'create' }) {
+  const [mode, setMode] = useState<'signin' | 'create'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { DECK_OPTIONS, PAYOUT_OPTIONS, PRESETS, decksLabel, describeRules, rulesKey, type Rules } from '../engine/rules';
+import { Link } from '../router';
 import { useSettings } from '../state/settings';
 import { useStrategy } from '../worker/client';
 import { PrefsDialog } from './PrefsDialog';
@@ -132,7 +133,12 @@ export function RulesDialog() {
           </button>
         ))}
       </div>
-      <h3>Custom</h3>
+      <div className="panel-title">
+        <h3>Custom</h3>
+        <Link to="/learn/rules" className="small" onClick={closeRules}>
+          Rules explained
+        </Link>
+      </div>
       <RulesForm value={draft} onChange={setDraft} />
       <div className="row tight" style={{ marginTop: 14 }}>
         {describeRules(draft).map((c) => (
