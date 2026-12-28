@@ -21,6 +21,9 @@ function marginT(m: number): number {
   return i / MARGIN_STOPS.length;
 }
 
+/** Boundary between the two halves of a dual cell, so they read as two even in the same color. */
+const CASE_LINE = 'linear-gradient(135deg, transparent calc(50% - 1.5px), #0c1411 calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px))';
+
 /** Average time of a cell's correct answers, over every situation. */
 export function speedOf(s: CellStat | undefined): { n: number; ms: number } | null {
   let n = 0;
@@ -82,7 +85,7 @@ export function useCellRenderer(table: StrategyTable | null, view: Prefs['chartV
         const say = (x: CaseStat) => (x.attempts ? `${x.correct} of ${x.attempts} correct` : 'not practiced');
         return {
           className: 'two-case',
-          style: { background: `linear-gradient(135deg, ${fill(cases.first)} 50%, ${fill(cases.backup)} 50%)`, color: '#ffffff' },
+          style: { background: `${CASE_LINE}, linear-gradient(135deg, ${fill(cases.first)} 50%, ${fill(cases.backup)} 50%)`, color: '#ffffff' },
           content: (
             <>
               {c.code}

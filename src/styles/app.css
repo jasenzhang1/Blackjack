@@ -1120,7 +1120,8 @@ details.acc > .acc-body { padding: 0 0 12px; }
 }
 
 /* ---------- plays with a backup (mistake chart) ---------- */
-table.sgrid td.cell.two-case { text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+table.sgrid td.cell.two-case { text-shadow: -1px -1px 0 #0c1411, -1px 0px 0 #0c1411, -1px 1px 0 #0c1411, 0px -1px 0 #0c1411, 0px 1px 0 #0c1411, 1px -1px 0 #0c1411, 1px 0px 0 #0c1411, 1px 1px 0 #0c1411, 0 0 3px #0c1411; }
+table.sgrid td.cell.two-case .ev { opacity: 1; }
 .backup-plays h3 { margin: 0 0 4px; }
 .bp-scroll { max-height: 420px; overflow: auto; }
 .bp-hand { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
