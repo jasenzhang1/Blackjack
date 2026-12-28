@@ -161,7 +161,8 @@ export function InsurancePrompt({ game, seatIndex }: { game: TableGame; seatInde
   );
   return (
     <div className="row" style={{ justifyContent: 'center' }}>
-      <span className="text-2">
+      <span className="prompt-short">{bj ? 'Even money?' : 'Insurance?'}</span>
+      <span className="text-2 prompt-long">
         Dealer shows an ace. {bj ? 'Take even money (insurance on your blackjack)?' : `Insurance? Costs ${fmtMoney(seat.bet / 2)}, pays 2:1 if the dealer has blackjack.`}
       </span>
       <button className="btn" onClick={() => game.insurance(true)}>
@@ -184,7 +185,8 @@ export function EarlyPrompt({ game }: { game: TableGame }) {
   );
   return (
     <div className="row" style={{ justifyContent: 'center' }}>
-      <span className="text-2">Early surrender is offered before the dealer checks for blackjack.</span>
+      <span className="prompt-short">Surrender early?</span>
+      <span className="text-2 prompt-long">Early surrender is offered before the dealer checks for blackjack.</span>
       <button className="btn act R" onClick={() => game.early(true)}>
         Surrender now <span className="kbd">R</span>
       </button>

@@ -161,6 +161,8 @@ heat-map.
   hand filter (all, hard, soft, pairs, stiffs, doubles, my weak spots), focus on missed and
   overdue hands (on by default, applies to every filter), decision-only fast mode,
   and streak and accuracy counters.
+  On phones the table is narrow with the moves stacked on its right, the last play sits below, and
+  the stats shrink to a row of bubbles that opens the session details.
 * **Watch & Count (CC-2).** One to six simulated players play at a chosen speed (pause, step, 0.5×
   to 4×). The user only counts. Count checks pop up every round, every N rounds, at random or at the
   end of the shoe, and ask for the running count and true count with exact feedback.

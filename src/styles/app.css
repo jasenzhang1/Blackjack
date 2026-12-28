@@ -1045,3 +1045,76 @@ details.acc > .acc-body { padding: 0 0 12px; }
   .tut-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tut-streets { grid-template-columns: 1fr; }
 }
+
+/* ---------- table trainer on phones ----------
+   Narrow table with the moves in a fixed column on its right, last play below, stats as bubbles. */
+.trainer-bubbles, .trainer-phone-only, .prompt-short { display: none; }
+@media (max-width: 380px) { .topnav .brand { display: none; } .topnav-inner { gap: 4px; padding: 0 8px; } .topnav .btn { padding-left: 8px; padding-right: 8px; } }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1099px) {
+  .trainer-page { padding: 8px 12px 16px; }
+  .trainer-head { margin-bottom: 8px; }
+  .trainer-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .trainer-quick { flex-wrap: nowrap; justify-content: space-between; gap: 4px; width: 100%; }
+  .trainer-quick .seg { flex-wrap: nowrap; flex-shrink: 0; }
+  .trainer-quick .seg button { padding: 7px clamp(6px, 2.6vw, 14px); }
+  .trainer-quick .btn { padding: 8px 6px; }
+  .trainer-quick .btn:last-child { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+  .trainer-grid { gap: 8px; }
+  .trainer-center { display: grid; grid-template-columns: minmax(0, 1fr) 108px; gap: 8px; min-height: 312px; }
+  .trainer-center .felt { --cw: 52px; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 4px 12px; border-width: 6px; border-radius: 20px 20px 40px 40px; }
+  .trainer-center .felt-top { grid-template-columns: minmax(0, 1fr); }
+  .trainer-center .tray-box, .trainer-center .shoe-box, .trainer-center .nameplate { display: none; }
+  .trainer-center .dealer { min-height: 0; gap: 4px; }
+  .trainer-center .seats { margin-top: 6px; padding: 0 2px; }
+  .trainer-center .seat { padding: 4px 2px; max-width: none; }
+  .trainer-center .seat-hands { gap: 6px; }
+  .trainer-center .seat-hand > .row { min-height: 20px; }
+  /* Split hands: smaller cards so they stay side by side. */
+  .trainer-center .seat-hands:has(> .seat-hand:nth-child(2)) { --cw: 42px; }
+  .trainer-center .seat-hands:has(> .seat-hand:nth-child(3)) { --cw: 34px; }
+
+  .trainer-center .dock { margin: 0; padding: 0; background: none; border: 0; min-height: 0; }
+  .trainer-center .dock > div { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 8px; width: 100%; height: 100%; text-align: center; }
+  .trainer-center .dock .btn { min-width: 0; padding: 8px 4px; font-size: 1rem; white-space: normal; line-height: 1.2; }
+  .trainer-center .dock > div > .btn { flex: 1 1 0; min-height: 48px; max-height: 96px; }
+  .trainer-center .dock > .btn { width: 100%; min-height: 120px; }
+  .trainer-center .prompt-short { display: block; font-weight: 700; }
+  .trainer-center .prompt-long { display: none; }
+
+  .trainer-fb { padding: 0; border: 0; background: none; }
+  .trainer-fb.none, .trainer-fb h3, .trainer-log { display: none; }
+  .trainer-fb .feedback { flex-wrap: nowrap; padding: 8px 10px; gap: 8px; font-size: 0.86rem; line-height: 1.35; }
+  .trainer-fb .feedback > .stack { width: auto; }
+  .trainer-fb .feedback .icon { font-size: 1.05rem; }
+  .trainer-fb .feedback .small { font-size: 0.8rem; }
+  .trainer-fb .feedback .btn { white-space: normal; font-size: 0.78rem; line-height: 1.2; max-width: 74px; }
+
+  .trainer-bubbles { order: 2; display: flex; gap: 6px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 0.78rem; color: var(--text-2); cursor: pointer; }
+  .trainer-bubbles > span { flex: 1 1 auto; padding: 6px 6px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); white-space: nowrap; }
+  .trainer-bubbles b { color: var(--text); }
+  .trainer-bubbles:disabled .more { opacity: 0.45; }
+  .trainer-phone-only { display: block; }
+  .modal-body .details-grid .data :is(th, td), .modal-body .details-grid + div .data :is(th, td) { padding-left: 4px; padding-right: 4px; letter-spacing: 0; }
+  .trainer-phone-only .play-log { max-height: 240px; margin-top: 6px; }
+
+  /* In the page flow, so it never covers the last play or the stats. */
+  .app:has(.trainer-page) .guest-reminder { position: static; margin: 0 12px 12px; max-width: none; }
+}
+@media (max-width: 700px) and (max-height: 600px) {
+  .trainer-center { min-height: 284px; }
+  .trainer-center .felt { --cw: 46px; }
+}
+/* Phones held sideways: table, moves in two columns, then last play and stats. */
+@media (max-height: 500px) and (min-width: 560px) and (max-width: 1099px) {
+  .trainer-grid { grid-template-columns: minmax(0, 1fr) 210px; grid-template-rows: auto 1fr; }
+  .trainer-center { grid-row: 1 / 3; align-self: start; grid-template-columns: minmax(0, 1fr) 190px; min-height: 236px; }
+  .trainer-center .felt { --cw: 34px; padding: 4px 4px 6px; }
+  .trainer-center .seat-hands:has(> .seat-hand:nth-child(2)) { --cw: 34px; }
+  .trainer-center .dealer .label { line-height: 1.2; }
+  .trainer-center .dock > div:has(> .act.H) { display: grid; grid-template-columns: 1fr 1fr; }
+  .trainer-center .dock > div > .btn { max-height: none; }
+  .trainer-bubbles { flex-wrap: wrap; align-self: start; }
+  .trainer-fb .feedback { flex-direction: column; }
+  .trainer-fb .feedback .btn { max-width: none; }
+}

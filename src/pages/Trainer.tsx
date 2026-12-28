@@ -297,7 +297,7 @@ export default function Trainer() {
       </div>
 
       <div className="trainer-grid">
-        <section className="trainer-side trainer-fb" aria-label="Last play">
+        <section className={`trainer-side trainer-fb ${game.feedback ? '' : 'none'}`} aria-label="Last play">
           <h3>Last play</h3>
           {game.feedback ? (
             <FeedbackBanner fb={game.feedback} rules={rules} unit={prefs.unit} onWhy={() => setWhy(true)} bars={false} money={false} />
@@ -320,6 +320,20 @@ export default function Trainer() {
             {p.kind === 'auto' && <span className="status">Dealing…</span>}
           </div>
         </div>
+
+        {/* Phones: small bubbles in place of the stats panel; tap for the rest. */}
+        <button className="trainer-bubbles" onClick={() => setDetailsOpen(true)} disabled={!plays.length} aria-label="Session details">
+          <span className="num">
+            <b>{plays.length ? `${Math.round((correct / plays.length) * 100)}%` : '—'}</b> {correct}/{plays.length}
+          </span>
+          <span className="num">
+            Streak <b>{streak}</b>
+          </span>
+          <span className="num">
+            Avg <b>{avgMs == null ? '—' : fmtSec(avgMs)}</b>
+          </span>
+          <span className="more">Details ›</span>
+        </button>
 
         <section className="trainer-side trainer-log" aria-label="Your plays">
           <div className="trainer-stats">
@@ -350,25 +364,7 @@ export default function Trainer() {
           {plays.length === 0 ? (
             <div className="muted small">Nothing yet.</div>
           ) : (
-            <ol className="play-log">
-              {plays
-                .slice(-60)
-                .reverse()
-                .map((d) => (
-                  <li key={d.id} className={d.ok ? 'ok' : 'bad'}>
-                    <span className="mark">{d.ok ? '✓' : '✗'}</span>
-                    <span className="ph">
-                      {d.cards.length ? boardLabel(d) : 'Insurance'}
-                      <span className="muted">{` vs ${rankText(d.up)}`}</span>
-                    </span>
-                    <span className="act">
-                      {playName(d.taken, d.kind)}
-                      {!d.ok && <span className="fix"> → {playName(d.correct, d.kind)}</span>}
-                    </span>
-                    <span className="t num muted">{times[d.id] != null ? fmtSec(times[d.id]) : ''}</span>
-                  </li>
-                ))}
-            </ol>
+            <PlayLog plays={plays} times={times} />
           )}
         </section>
       </div>
@@ -393,7 +389,7 @@ export default function Trainer() {
           </div>
         </Modal>
       )}
-      {detailsOpen && <StatsModal plays={plays} times={times} onClose={() => setDetailsOpen(false)} />}
+      {detailsOpen && <StatsModal plays={plays} times={times} bestStreak={Math.max(lifetime.current.bestStreak, streak)} onClose={() => setDetailsOpen(false)} />}
       {why && game.feedback && <WhyModal fb={game.feedback} rules={rules} onClose={() => setWhy(false)} />}
     </main>
   );
@@ -467,7 +463,31 @@ function AggTable({ title, rows, first }: { title: string; rows: Agg[]; first: s
 
 const UP_ORDER = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'A'];
 
-function StatsModal({ plays, times, onClose }: { plays: Play[]; times: Record<string, number>; onClose: () => void }) {
+function PlayLog({ plays, times }: { plays: Play[]; times: Record<string, number> }) {
+  return (
+    <ol className="play-log">
+      {plays
+        .slice(-60)
+        .reverse()
+        .map((d) => (
+          <li key={d.id} className={d.ok ? 'ok' : 'bad'}>
+            <span className="mark">{d.ok ? '✓' : '✗'}</span>
+            <span className="ph">
+              {d.cards.length ? boardLabel(d) : 'Insurance'}
+              <span className="muted">{` vs ${rankText(d.up)}`}</span>
+            </span>
+            <span className="act">
+              {playName(d.taken, d.kind)}
+              {!d.ok && <span className="fix"> → {playName(d.correct, d.kind)}</span>}
+            </span>
+            <span className="t num muted">{times[d.id] != null ? fmtSec(times[d.id]) : ''}</span>
+          </li>
+        ))}
+    </ol>
+  );
+}
+
+function StatsModal({ plays, times, bestStreak, onClose }: { plays: Play[]; times: Record<string, number>; bestStreak: number; onClose: () => void }) {
   const byType = aggregate(plays, times, (d) => handType(d).group).sort((a, b) => ['Hard', 'Soft', 'Pairs', 'Insurance'].indexOf(a.key) - ['Hard', 'Soft', 'Pairs', 'Insurance'].indexOf(b.key));
   const byUp = aggregate(plays, times, (d) => rankText(d.up)).sort((a, b) => UP_ORDER.indexOf(a.key) - UP_ORDER.indexOf(b.key));
   const spots = aggregate(plays, times, (d) => `${handType(d).label} vs ${rankText(d.up)}`)
@@ -477,6 +497,13 @@ function StatsModal({ plays, times, onClose }: { plays: Play[]; times: Record<st
   return (
     <Modal title="Session details" onClose={onClose}>
       <div className="stack" style={{ gap: 18 }}>
+        <div className="trainer-phone-only">
+          <div className="row between">
+            <h4 style={{ margin: 0 }}>Your plays</h4>
+            <span className="muted small num">Best streak {bestStreak}</span>
+          </div>
+          <PlayLog plays={plays} times={times} />
+        </div>
         <div className="details-grid">
           <AggTable title="By hand type" rows={byType} first="Hand" />
           <AggTable title="By dealer upcard" rows={byUp} first="Dealer" />
