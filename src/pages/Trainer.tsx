@@ -5,13 +5,13 @@ import { ACTION_NAMES, type Action } from '../engine/ev';
 import { HARD_ROWS, PAIR_ROWS, SOFT_ROWS, handValue, rowKey } from '../engine/hand';
 import { strategyKey } from '../engine/rules';
 import { mulberry32, randomSeed, weightedIndex } from '../engine/rng';
-import { cellKey, type StrategyTable } from '../engine/strategy';
-import { markDealt, pickSpot, recentlyDealt, type PracticeSpot } from '../state/practice';
-import { cellStats, getTrainerStats, recordCellTime, saveTrainerStats, type CellStat } from '../state/progress';
+import { cellKey, hasBackup, type StrategyTable, type Variant } from '../engine/strategy';
+import { markDealt, pickSpot, recentlyDealt, spotStat, threeCardHands, type PracticeSpot } from '../state/practice';
+import { cellStats, getTrainerStats, recordCellTime, saveTrainerStats, type CaseStat } from '../state/progress';
 import { useSettings } from '../state/settings';
 import { load, save } from '../state/storage';
 import { ActionButtons, FeedbackBanner, InsurancePrompt, EarlyPrompt, TableView, WhyModal } from '../table/components';
-import { useTableGame, type GameSetup } from '../table/useTableGame';
+import { useTableGame, type GameSetup, type RiggedHand } from '../table/useTableGame';
 import { useStrategy } from '../worker/client';
 
 type Filter = 'all' | 'hard' | 'soft' | 'pair' | 'stiff' | 'double' | 'surrender' | 'close' | 'weak';
@@ -47,14 +47,17 @@ const AUTO_DEAL: { value: AutoDeal; label: string }[] = [
 const isFilter = (v: unknown): v is Filter => FILTERS.some((f) => f.value === v);
 
 interface Candidate extends PracticeSpot {
-  row: string;
+  cell: string;
   up: Rank;
+  /** Cells with a backup play are two spots: first choice allowed (two cards) or not (three). */
+  variant: Variant | null;
+  hands: { cards: Rank[]; weight: number }[];
 }
 
 /** Obvious rows, worth little practice. */
 const isEasy = (kind: string, n: number) => (kind === 'H' && (n <= 7 || n >= 18)) || (kind === 'S' && n === 20);
 
-function candidates(table: StrategyTable, filter: Filter): Candidate[] {
+function candidates(table: StrategyTable, filter: Filter, backups: boolean): Candidate[] {
   const rules = table.rules;
   const rows = [...HARD_ROWS.map((n) => rowKey('hard', n)), ...SOFT_ROWS.map((n) => rowKey('soft', n)), ...PAIR_ROWS.map((n) => rowKey('pair', n))];
   const out: Candidate[] = [];
@@ -93,39 +96,43 @@ function candidates(table: StrategyTable, filter: Filter): Candidate[] {
         default:
           ok = !(kind === 'H' && n === 20); // two-card hard 20 is always T,T, a pair
       }
-      if (ok) out.push({ key: cellKey(row, up), row, up, easy: isEasy(kind, n) });
+      if (!ok) continue;
+      const cell = cellKey(row, up);
+      const easy = isEasy(kind, n);
+      out.push({ key: cell, cell, up, easy, variant: hasBackup(c) ? 'first' : null, hands: c.comps });
+      if (backups && hasBackup(c)) {
+        const hands = threeCardHands(table, row, up);
+        if (hands.length) out.push({ key: `${cell}|backup`, cell, up, easy, variant: 'backup', hands });
+      }
     }
   }
   return out;
 }
 
 /** Error rate with a prior: unseen cells get moderate weight, mistakes get heavy weight. */
-const weakWeight = (s: CellStat | undefined) => (s ? (1 + 6 * (s.attempts - s.correct)) / (1 + s.attempts) : 0.6);
+const weakWeight = (s: CaseStat | undefined) => (s ? (1 + 6 * (s.attempts - s.correct)) / (1 + s.attempts) : 0.6);
 
 /** `dealt` remembers when each spot was last dealt this session; `focus` favours missed and overdue spots. */
-function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Map<string, number>, seed: number): (() => Rank[] | null) | null {
+function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Map<string, number>, seed: number): (() => RiggedHand) | null {
   if (filter === 'all' && !focus) return null;
-  const list = candidates(table, filter);
+  const list = candidates(table, filter, focus || filter === 'weak');
   if (!list.length) return null;
   const rng = mulberry32(seed);
   const rules = table.rules;
   const skey = strategyKey(rules);
   const choose = (): number => {
-    if (filter === 'weak') {
-      const stats = cellStats(skey);
-      const recent = recentlyDealt(list, dealt);
-      return weightedIndex(rng, list.map((x) => (recent.has(x.key) ? 0 : weakWeight(stats[x.key]))));
-    }
-    if (focus) return pickSpot(list, cellStats(skey), dealt, Date.now(), rng);
-    return Math.floor(rng() * list.length);
+    if (filter !== 'weak' && !focus) return Math.floor(rng() * list.length);
+    const all = cellStats(skey);
+    const stats = Object.fromEntries(list.map((x) => [x.key, spotStat(all, x.cell, x.variant)]));
+    if (filter !== 'weak') return pickSpot(list, stats, dealt, Date.now(), rng);
+    const recent = recentlyDealt(list, dealt);
+    return weightedIndex(rng, list.map((x) => (recent.has(x.key) ? 0 : weakWeight(stats[x.key]))));
   };
   return () => {
     const c = list[choose()];
     markDealt(dealt, c.key, Date.now());
-    const cell = table.cells[c.key];
-    const comp = cell.comps[weightedIndex(rng, cell.comps.map((x) => x.weight))];
-    let [a, b] = comp.cards;
-    if (rng() < 0.5) [a, b] = [b, a];
+    const [x, y, ...hits] = c.hands[weightedIndex(rng, c.hands.map((h) => h.weight))].cards;
+    const [a, b] = rng() < 0.5 ? [y, x] : [x, y];
     const out: Rank[] = [a, c.up, b];
     if (rules.dealerPeeks) {
       // Hole card: natural frequencies, excluding a dealer blackjack (the drill is about your play).
@@ -133,7 +140,7 @@ function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Ma
       const ranks = ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as Rank[]).filter((r) => r !== bjRank);
       out.push(ranks[weightedIndex(rng, ranks.map((r) => INFINITE_PROBS[r]))]);
     }
-    return out;
+    return { ranks: [...out, ...hits], autoHits: hits.length };
   };
 }
 
@@ -479,6 +486,7 @@ function PlayLog({ plays, times }: { plays: Play[]; times: Record<string, number
             <span className="act">
               {playName(d.taken, d.kind)}
               {!d.ok && <span className="fix"> → {playName(d.correct, d.kind)}</span>}
+              {backupNote(d) && <span className="muted"> · {backupNote(d)}</span>}
             </span>
             <span className="t num muted">{times[d.id] != null ? fmtSec(times[d.id]) : ''}</span>
           </li>
@@ -490,7 +498,7 @@ function PlayLog({ plays, times }: { plays: Play[]; times: Record<string, number
 function StatsModal({ plays, times, bestStreak, onClose }: { plays: Play[]; times: Record<string, number>; bestStreak: number; onClose: () => void }) {
   const byType = aggregate(plays, times, (d) => handType(d).group).sort((a, b) => ['Hard', 'Soft', 'Pairs', 'Insurance'].indexOf(a.key) - ['Hard', 'Soft', 'Pairs', 'Insurance'].indexOf(b.key));
   const byUp = aggregate(plays, times, (d) => rankText(d.up)).sort((a, b) => UP_ORDER.indexOf(a.key) - UP_ORDER.indexOf(b.key));
-  const spots = aggregate(plays, times, (d) => `${handType(d).label} vs ${rankText(d.up)}`)
+  const spots = aggregate(plays, times, (d) => `${handType(d).label} vs ${rankText(d.up)}${backupNote(d) ? ` (${backupNote(d)})` : ''}`)
     .filter((a) => a.timed)
     .sort((a, b) => b.ms / b.timed - a.ms / a.timed)
     .slice(0, 10);
@@ -522,6 +530,9 @@ function boardLabel(d: Play): string {
   const v = handValue(d.cards);
   return `${v.soft ? 'Soft' : 'Hard'} ${v.total}`;
 }
+
+/** "no double" or "no surrender" when the hand had to use its backup play. */
+const backupNote = (d: Play) => (d.variant === 'backup' && d.firstChoice ? `no ${ACTION_NAMES[d.firstChoice].toLowerCase()}` : null);
 
 function playName(d: string, kind: string): string {
   if (d === 'I') return 'Insure';

@@ -3,6 +3,7 @@
  * and the trainer's weak-spot mode), quiz attempts, trainer streaks, drill scores and session
  * report cards.
  */
+import type { Variant } from '../engine/strategy';
 import { load, save } from './storage';
 import type { SessionReport } from '../table/report';
 
@@ -21,6 +22,12 @@ export interface Miss {
   last: number;
 }
 
+export interface CaseStat {
+  attempts: number;
+  correct: number;
+  last: number;
+}
+
 export interface CellStat {
   attempts: number;
   correct: number;
@@ -29,18 +36,59 @@ export interface CellStat {
   misses?: Record<string, Miss>;
   /** Time spent on correct answers: count and total milliseconds, per situation. */
   speed?: Partial<Record<Situation, { n: number; ms: number }>>;
+  /**
+   * Cells with a backup play (Ds, Rh…): results when the first choice was allowed and when it was
+   * not. Chart-quiz answers cover both at once, so they only count in the totals above.
+   */
+  cases?: Record<Variant, CaseStat>;
+}
+
+/**
+ * Splits history from before `cases` was recorded, as far as it can be told: every mistake says
+ * what was right, and timed correct answers say whether the hand had two cards or more. The rest
+ * stays unsorted. `last` is only known for mistakes.
+ */
+function sortHistory(s: CellStat): Record<Variant, CaseStat> {
+  const first = { attempts: 0, correct: 0, last: 0 };
+  const backup = { attempts: 0, correct: 0, last: 0 };
+  for (const m of Object.values(s.misses ?? {})) {
+    if (m.situation === 'chart') continue;
+    const c = m.correct === 'D' || m.correct === 'R' ? first : backup;
+    c.attempts += m.n;
+    c.last = Math.max(c.last, m.last);
+  }
+  for (const [c, n] of [
+    [first, s.speed?.two?.n ?? 0],
+    [backup, s.speed?.multi?.n ?? 0],
+  ] as const) {
+    c.attempts += n;
+    c.correct += n;
+  }
+  return { first, backup };
+}
+
+/** Results of a cell with a backup play, one record per decision. */
+export function casesOf(s: CellStat | undefined): Record<Variant, CaseStat> {
+  return s?.cases ?? sortHistory(s ?? { attempts: 0, correct: 0, last: 0 });
 }
 
 type CellStore = Record<string, Record<string, CellStat>>;
 
 /** `rkey` should be strategyKey(rules) (playing decisions do not depend on the payout). */
-export function recordCell(rkey: string, cell: string, correct: boolean, miss?: Omit<Miss, 'n' | 'last'>): void {
+export function recordCell(rkey: string, cell: string, correct: boolean, miss?: Omit<Miss, 'n' | 'last'>, variant?: Variant | null): void {
   const all = load<CellStore>('cells', {});
   const m = (all[rkey] ??= {});
   const s = (m[cell] ??= { attempts: 0, correct: 0, last: 0 });
+  if (variant) s.cases ??= sortHistory(s); // before this decision is added to the totals
   s.attempts++;
   if (correct) s.correct++;
   s.last = Date.now();
+  if (variant) {
+    const c = s.cases![variant];
+    c.attempts++;
+    if (correct) c.correct++;
+    c.last = s.last;
+  }
   logDay(cell, { n: 1, ok: correct ? 1 : 0 });
   if (!correct && miss) {
     const k = `${miss.situation}|${miss.taken}|${miss.correct}`;

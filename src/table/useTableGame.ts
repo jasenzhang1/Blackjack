@@ -14,7 +14,7 @@ import type { Action, ActionEVs } from '../engine/ev';
 import { Table, type GameAvail, type Pending, type Player } from '../engine/game';
 import { strategyKey, tableDecks, type Rules } from '../engine/rules';
 import { mulberry32, randomSeed } from '../engine/rng';
-import { advise, bestOf, cellKey, type StrategyTable } from '../engine/strategy';
+import { advise, bestOf, cellKey, variantOf, type StrategyTable, type Variant } from '../engine/strategy';
 import { recordCell, type Situation } from '../state/progress';
 import { engine } from '../worker/client';
 import type { Category, CountCheck, Decision, DecisionKind, DecisionRecord, RoundRecord } from './report';
@@ -22,6 +22,13 @@ import type { Category, CountCheck, Decision, DecisionKind, DecisionRecord, Roun
 export interface CountCheckSetup {
   frequency: 'off' | 'round' | 'every3' | 'random' | 'shoe';
   askTC: boolean;
+}
+
+export interface RiggedHand {
+  /** Ranks in deal order: player 1, dealer up, player 2, hole (if there is one), then any hits. */
+  ranks: Rank[];
+  /** Hits taken for the player before their first decision. */
+  autoHits: number;
 }
 
 export interface GameSetup {
@@ -35,8 +42,8 @@ export interface GameSetup {
   maxBet: number;
   /** Bet placed automatically for the human each round (trainer). */
   fixedBet?: number;
-  /** Trainer: returns the ranks to rig [player1, up, player2, hole] (null = natural deal). */
-  rig?: (() => Rank[] | null) | null;
+  /** Trainer: returns the hand to rig (null = natural deal). */
+  rig?: (() => RiggedHand | null) | null;
   deviations: boolean;
   countChecks: CountCheckSetup;
   /** Automatically deal the next round (watch mode / trainer auto-advance). */
@@ -62,6 +69,9 @@ export interface Graded {
   ev: ActionEVs;
   exact: boolean;
   cell: string | null;
+  /** Cells with a backup play: whether the first choice was allowed, and what it is. */
+  variant: Variant | null;
+  firstChoice: Action | null;
   category: Category;
 }
 
@@ -236,6 +246,8 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
         ev,
         exact: isExact,
         cell: row ? cellKey(row, up) : null,
+        variant: variantOf(adv.cell, adv.action),
+        firstChoice: adv.cell?.best ?? null,
         category,
       };
     },
@@ -286,11 +298,14 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
         hinted: meta.hinted,
         cell: kind === 'play' && g.cell ? g.cell : undefined,
         situation: kind === 'play' ? situation : undefined,
+        variant: g.variant ?? undefined,
+        firstChoice: g.firstChoice ?? undefined,
       };
       decisions.current.push(rec);
       decisionCountThisRound.current++;
-      if (kind === 'play' && g.cell && !g.deviation) {
-        recordCell(strategyKey(rulesRef.current), g.cell, g.ok, { situation, taken: g.taken, correct: g.correct, cards });
+      // Early surrender is asked before play starts, so it is the "first choice" part of its cell.
+      if (g.cell && ((kind === 'play' && !g.deviation) || (kind === 'early' && g.correct === 'R'))) {
+        recordCell(strategyKey(rulesRef.current), g.cell, g.ok, { situation, taken: g.taken, correct: g.correct, cards }, g.variant);
       }
       setFeedback({ ...g, id, kind, cards, up, tc, bet });
     },
@@ -344,6 +359,8 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
         ev: {},
         exact: true,
         cell: null,
+        variant: null,
+        firstChoice: null,
         category: 'insurance',
       };
       record('insurance', seat.hands[0].cards.map((c) => c.rank), t.upcard!.rank, g, {}, seat.bet);
@@ -378,6 +395,8 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
         ev: adv.ev,
         exact: false,
         cell: adv.row ? cellKey(adv.row, up) : null,
+        variant: variantOf(adv.cell, adv.action),
+        firstChoice: adv.cell?.best ?? null,
         category: 'surrender',
       };
       record('early', ranks, up, g, {}, seat.bet);
@@ -408,7 +427,7 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
     }
     if (s.rig) {
       const r = s.rig();
-      if (r) t.rig(r);
+      if (r) t.rig(r.ranks, r.autoHits);
     }
     tcAtBet.current = tableTrueCount(t);
     decisionCountThisRound.current = 0;

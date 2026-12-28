@@ -273,6 +273,20 @@ export function advise(table: StrategyTable, ranks: readonly Rank[], up: Rank, a
   return { action: bestOf(ev) ?? 'S', ev, cell, row };
 }
 
+/**
+ * Cells with a two-letter code (Dh, Ds, Rh, Rs, Rp) hold two different decisions: the first choice
+ * (double or surrender) and the backup play for when that is not allowed.
+ */
+export type Variant = 'first' | 'backup';
+
+export const hasBackup = (cell: Cell): boolean => cell.code.length === 2;
+
+/** Which of the two decisions a hand was, given the right play for it. Null for one-play cells. */
+export function variantOf(cell: Cell | null, right: Action): Variant | null {
+  if (!cell || !hasBackup(cell)) return null;
+  return right === cell.best ? 'first' : 'backup';
+}
+
 /** All chart cells that differ between two tables (for the Rules Lab diff view). */
 export function diffTables(a: StrategyTable, b: StrategyTable): { key: string; from: string; to: string }[] {
   const out: { key: string; from: string; to: string }[] = [];

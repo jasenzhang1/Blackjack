@@ -3,6 +3,7 @@
  */
 import type { Rank } from '../engine/cards';
 import type { Action, ActionEVs } from '../engine/ev';
+import type { Variant } from '../engine/strategy';
 import type { Situation } from '../state/progress';
 
 export type Decision = Action | 'I' | 'N';
@@ -36,6 +37,9 @@ export interface DecisionRecord {
   /** Chart cell and situation of a play decision (for the per-cell stats). */
   cell?: string;
   situation?: Situation;
+  /** Cells with a backup play: whether the first choice was allowed, and what it is. */
+  variant?: Variant;
+  firstChoice?: Action;
 }
 
 export interface CountCheck {

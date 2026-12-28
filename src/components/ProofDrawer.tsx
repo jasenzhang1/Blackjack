@@ -9,8 +9,8 @@ import { OUTCOME_LABELS, type DealerTreeNode } from '../engine/dealer';
 import { ACTION_NAMES, outcomeStats, type Action, type Explanation, type Outcomes, type PlayDistributions, type RootOptions } from '../engine/ev';
 import { cardsLabel, describeHand, handValue, parseRow, rowLabel } from '../engine/hand';
 import { canDoubleTotal, rulesKey, type Rules } from '../engine/rules';
-import type { Cell, StrategyTable } from '../engine/strategy';
-import type { CellStat, Miss, Situation } from '../state/progress';
+import { bestOf, hasBackup, type Cell, type StrategyTable } from '../engine/strategy';
+import { casesOf, type CellStat, type Miss, type Situation } from '../state/progress';
 import { useSettings } from '../state/settings';
 import { useEngine } from '../worker/client';
 import { RankCards } from './PlayingCard';
@@ -69,7 +69,7 @@ function Mistakes({ misses }: { misses: Record<string, Miss> }) {
                 {m.cards && <span className="muted small"> · {cardsLabel(m.cards as Rank[])}</span>}
               </td>
               <td>
-                <Tag a={m.taken} />
+                {m.taken === 'N' ? 'Played on' : <Tag a={m.taken} />}
               </td>
               <td>
                 <Tag a={m.correct} />
@@ -77,6 +77,44 @@ function Mistakes({ misses }: { misses: Record<string, Miss> }) {
               <td className="num">{m.n}</td>
             </tr>
           ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+/** Cells with a backup play: results when the first choice was allowed and when it was not. */
+function Cases({ cell, stat }: { cell: Cell; stat: CellStat }) {
+  const c = casesOf(stat);
+  const backup = bestOf(cell.ev, [cell.best]);
+  const first = ACTION_NAMES[cell.best].toLowerCase();
+  const rest = { attempts: stat.attempts - c.first.attempts - c.backup.attempts, correct: stat.correct - c.first.correct - c.backup.correct };
+  const row = (label: string, play: Action | null, x: { attempts: number; correct: number }) => (
+    <tr>
+      <td>{label}</td>
+      <td>{play && <Tag a={play} />}</td>
+      <td className="num">{x.attempts ? `${Math.round((x.correct / x.attempts) * 100)}%` : '—'}</td>
+      <td className="num">
+        {x.correct}/{x.attempts}
+      </td>
+    </tr>
+  );
+  return (
+    <section>
+      <h4>Your results</h4>
+      <table className="data">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Right</th>
+            <th className="num">Accuracy</th>
+            <th className="num">Correct</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row(`You can ${first}`, cell.best, c.first)}
+          {row(`You can't ${first}`, backup, c.backup)}
+          {rest.attempts > 0 && row('Chart quiz and older hands', null, rest)}
         </tbody>
       </table>
     </section>
@@ -140,6 +178,7 @@ export function ProofDrawer({ table, cell, onClose, stat, statView = 'weak' }: {
         )}
       </div>
 
+      {statView === 'weak' && stat && hasBackup(cell) && <Cases cell={cell} stat={stat} />}
       {statView === 'weak' && stat?.misses && <Mistakes misses={stat.misses} />}
       {statView === 'speed' && stat?.speed && <Speed speed={stat.speed} />}
 

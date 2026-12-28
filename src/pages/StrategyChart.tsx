@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ACCURACY_RAMP, BLUE_RAMP, inkOn, rampColor } from '../components/charts';
+import { BackupPlays } from '../components/BackupPlays';
 import { ProofDrawer } from '../components/ProofDrawer';
 import { PracticeCard } from '../components/PracticeCard';
 import { ActionLegend, StrategyGrid, type CellView } from '../components/StrategyGrid';
@@ -7,8 +8,8 @@ import { Modal, Progress, Seg, codeFill, codeFillClass, fmtEV } from '../compone
 import { type Rank } from '../engine/cards';
 import { ALL_HARD_ROWS, ALL_SOFT_ROWS, HARD_ROWS, PAIR_ROWS, SOFT_ROWS, rowKey, type RowKey } from '../engine/hand';
 import { strategyKey } from '../engine/rules';
-import { cellKey, type StrategyTable } from '../engine/strategy';
-import { cellStats, resetCellStats, type CellStat } from '../state/progress';
+import { cellKey, hasBackup, type StrategyTable } from '../engine/strategy';
+import { casesOf, cellStats, resetCellStats, type CaseStat, type CellStat } from '../state/progress';
 import { useSettings, type Prefs } from '../state/settings';
 import { useStrategy } from '../worker/client';
 
@@ -73,8 +74,27 @@ export function useCellRenderer(table: StrategyTable | null, view: Prefs['chartV
     if (view === 'weak') {
       const s = stats[cellKey(row, up)];
       if (!s || s.attempts === 0) return { className: 'blank', content: <span className="muted">·</span>, title: 'No attempts yet' };
-      const err = 1 - s.correct / s.attempts;
-      const t = Math.min(1, err * 2);
+      const errT = (x: CaseStat) => Math.min(1, (1 - x.correct / x.attempts) * 2);
+      const cases = hasBackup(c) ? casesOf(s) : null;
+      if (cases && cases.first.attempts + cases.backup.attempts > 0) {
+        // Two decisions in one cell: first choice top left, backup bottom right.
+        const fill = (x: CaseStat) => (x.attempts ? rampColor(ACCURACY_RAMP, errT(x)) : '#3a4741');
+        const say = (x: CaseStat) => (x.attempts ? `${x.correct} of ${x.attempts} correct` : 'not practiced');
+        return {
+          className: 'two-case',
+          style: { background: `linear-gradient(135deg, ${fill(cases.first)} 50%, ${fill(cases.backup)} 50%)`, color: '#ffffff' },
+          content: (
+            <>
+              {c.code}
+              <span className="ev">
+                {s.correct}/{s.attempts}
+              </span>
+            </>
+          ),
+          title: `${c.code}: first choice ${say(cases.first)}, backup play ${say(cases.backup)}`,
+        };
+      }
+      const t = errT(s);
       return {
         className: '',
         style: { background: rampColor(ACCURACY_RAMP, t), color: t < 0.25 || t > 0.75 ? '#ffffff' : '#0b0b0b' },
@@ -247,6 +267,7 @@ export function ChartPage({ mistakes }: { mistakes: boolean }) {
                   {mistakes && <PracticeCard section={s.id} rows={s.rows} stats={stats} view={sub} version={statsVersion} />}
                 </div>
               ))}
+              {mistakes && sub === 'weak' && <BackupPlays table={table} rows={sections.flatMap((s) => s.rows)} stats={stats} onPick={setSel} />}
             </div>
           </div>
           {cell && <ProofDrawer key={sel!} table={table} cell={cell} onClose={() => setSel(null)} stat={mistakes ? stats[sel!] : undefined} statView={sub} />}

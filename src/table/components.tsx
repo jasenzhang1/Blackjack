@@ -5,7 +5,8 @@ import { EVBars, Modal, fmtEV, fmtMoney, fmtPct, useKeys } from '../components/u
 import { rankText, type Rank } from '../engine/cards';
 import { getSystem } from '../engine/counting';
 import { describeDeviation } from '../engine/deviations';
-import { ACTION_NAMES, type Action } from '../engine/ev';
+import { ACTION_NAMES, type Action, type ActionEVs } from '../engine/ev';
+import { bestOf } from '../engine/strategy';
 import type { GameAvail, Seat, Table } from '../engine/game';
 import { describeHand, handValue, isBlackjack } from '../engine/hand';
 import { canDoubleTotal, type Rules } from '../engine/rules';
@@ -321,8 +322,19 @@ const fmtNum = (x: number) => (Number.isInteger(x) ? (x > 0 ? `+${x}` : String(x
 
 // --------------------------------------------------------------------------------------------
 
+const backupPlay = (ev: ActionEVs, first: Action | null) => (first ? bestOf(ev, [first]) : null);
+
 export function FeedbackBanner({ fb, rules, unit, onNext, onWhy, bars = true, money = true }: { fb: Feedback; rules: Rules; unit: number; onNext?: () => void; onWhy?: () => void; bars?: boolean; money?: boolean }) {
   const actName = (a: string) => (a === 'I' ? 'take insurance' : a === 'N' ? (fb.kind === 'insurance' ? 'decline insurance' : 'play on') : ACTION_NAMES[a as Action].toLowerCase());
+  // Spots with a backup play: say which of the two decisions this was.
+  const first = fb.firstChoice ? actName(fb.firstChoice) : '';
+  const usesBasic = fb.correct === fb.basic && fb.kind === 'play';
+  const note =
+    fb.variant === 'backup' && usesBasic
+      ? `You can't ${first} here, so you ${actName(fb.correct)}. If you could, you'd ${first}.`
+      : fb.variant === 'first' && usesBasic && !fb.ok && fb.taken === backupPlay(fb.ev, fb.firstChoice)
+        ? `You could ${first} here. You only ${actName(fb.taken)} when you can't ${first}.`
+        : null;
   const hand = fb.cards.length ? `${describeHand(fb.cards)} vs ${rankText(fb.up)}` : '';
   return (
     <div className={`feedback ${fb.ok ? 'ok' : 'bad'}`} role="status">
@@ -342,6 +354,7 @@ export function FeedbackBanner({ fb, rules, unit, onNext, onWhy, bars = true, mo
             . {fb.deviation && fb.correct !== fb.basic ? `Count play: ${describeDeviation(fb.deviation, rules)} (TC ${fb.tc.toFixed(1)}).` : fb.kind === 'insurance' ? fb.reason : ''}
           </div>
         )}
+        {note && <div className="text-2 small">{note}</div>}
         {fb.ok && fb.deviation && fb.correct !== fb.basic && (
           <div className="text-2 small">
             Nice deviation: {describeDeviation(fb.deviation, rules)} (TC {fb.tc.toFixed(1)}).
