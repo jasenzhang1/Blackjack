@@ -77,21 +77,16 @@ const RANKS: readonly Rank[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /**
  * Three-card hands of a hard or soft row, where doubling and surrendering are no longer allowed.
- * Only hands you would really reach: hitting the first two cards has to be the right play. (When
- * doubling after a split is not allowed, split hands reach the others, so any will do.)
+ * Only hands whose first two cards are right to hit, so correct play leads there.
  */
 export function threeCardHands(table: StrategyTable, row: RowKey, up: Rank): { cards: [Rank, Rank, Rank]; weight: number }[] {
-  if (row[0] === 'P') return [];
-  const natural: { cards: [Rank, Rank, Rank]; weight: number }[] = [];
-  const other: typeof natural = [];
+  const out: { cards: [Rank, Rank, Rank]; weight: number }[] = [];
+  if (row[0] === 'P') return out;
   for (const a of RANKS)
     for (const b of RANKS) {
-      if (rowForHand([a, b], false) === null) continue; // blackjack
-      const hits = advise(table, [a, b], up, { double: true, split: a === b, surrender: true }).action === 'H';
-      for (const c of RANKS) {
-        if (rowForHand([a, b, c], false) !== row) continue;
-        (hits ? natural : other).push({ cards: [a, b, c], weight: INFINITE_PROBS[a] * INFINITE_PROBS[b] * INFINITE_PROBS[c] });
-      }
+      if (advise(table, [a, b], up, { double: true, split: a === b, surrender: true }).action !== 'H') continue;
+      for (const c of RANKS)
+        if (rowForHand([a, b, c], false) === row) out.push({ cards: [a, b, c], weight: INFINITE_PROBS[a] * INFINITE_PROBS[b] * INFINITE_PROBS[c] });
     }
-  return natural.length || table.rules.doubleAfterSplit ? natural : other.filter((x) => x.cards[0] !== x.cards[1]);
+  return out;
 }

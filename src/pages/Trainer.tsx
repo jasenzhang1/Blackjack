@@ -11,7 +11,7 @@ import { cellStats, getTrainerStats, recordCellTime, saveTrainerStats, type Case
 import { useSettings } from '../state/settings';
 import { load, save } from '../state/storage';
 import { ActionButtons, FeedbackBanner, InsurancePrompt, EarlyPrompt, TableView, WhyModal } from '../table/components';
-import { useTableGame, type GameSetup, type RiggedHand } from '../table/useTableGame';
+import { useTableGame, type GameSetup } from '../table/useTableGame';
 import { useStrategy } from '../worker/client';
 
 type Filter = 'all' | 'hard' | 'soft' | 'pair' | 'stiff' | 'double' | 'surrender' | 'close' | 'weak';
@@ -49,7 +49,8 @@ const isFilter = (v: unknown): v is Filter => FILTERS.some((f) => f.value === v)
 interface Candidate extends PracticeSpot {
   cell: string;
   up: Rank;
-  /** Cells with a backup play are two spots: first choice allowed (two cards) or not (three). */
+  /** Cells with a backup play are two spots: first choice allowed (two cards) or not (three: you hit
+   *  the first two yourself, and the next card lands you on the spot). */
   variant: Variant | null;
   hands: { cards: Rank[]; weight: number }[];
 }
@@ -112,10 +113,10 @@ function candidates(table: StrategyTable, filter: Filter, backups: boolean): Can
 /** Error rate with a prior: unseen cells get moderate weight, mistakes get heavy weight. */
 const weakWeight = (s: CaseStat | undefined) => (s ? (1 + 6 * (s.attempts - s.correct)) / (1 + s.attempts) : 0.6);
 
-/** `dealt` remembers when each spot was last dealt this session; `focus` favours missed and overdue spots. */
-function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Map<string, number>, seed: number): (() => RiggedHand) | null {
+/** `backups` includes spots reached by hitting. `dealt` remembers when each spot was last dealt this session; `focus` favours missed and overdue spots. */
+function makeRig(table: StrategyTable, filter: Filter, focus: boolean, backups: boolean, dealt: Map<string, number>, seed: number): (() => Rank[]) | null {
   if (filter === 'all' && !focus) return null;
-  const list = candidates(table, filter, focus || filter === 'weak');
+  const list = candidates(table, filter, backups && (focus || filter === 'weak'));
   if (!list.length) return null;
   const rng = mulberry32(seed);
   const rules = table.rules;
@@ -140,7 +141,7 @@ function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Ma
       const ranks = ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as Rank[]).filter((r) => r !== bjRank);
       out.push(ranks[weightedIndex(rng, ranks.map((r) => INFINITE_PROBS[r]))]);
     }
-    return { ranks: [...out, ...hits], autoHits: hits.length };
+    return [...out, ...hits];
   };
 }
 
@@ -173,7 +174,7 @@ export default function Trainer() {
   const [optsOpen, setOptsOpen] = useState(false);
   const seed = useRef(randomSeed());
   const dealt = useRef(new Map<string, number>());
-  const rig = useMemo(() => (table ? makeRig(table, filter, focus, dealt.current, seed.current++) : null), [table, filter, focus]);
+  const rig = useMemo(() => (table ? makeRig(table, filter, focus, !decisionOnly, dealt.current, seed.current++) : null), [table, filter, focus, decisionOnly]);
 
   const setup: GameSetup = {
     mode: 'trainer',

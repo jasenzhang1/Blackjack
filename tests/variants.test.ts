@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { UPCARDS, type Rank } from '../src/engine/cards';
+import { UPCARDS } from '../src/engine/cards';
 import { Table } from '../src/engine/game';
 import { HARD_ROWS, SOFT_ROWS, handValue, rowKey } from '../src/engine/hand';
 import { mulberry32 } from '../src/engine/rng';
@@ -59,25 +59,20 @@ describe('spots with a backup play', () => {
     expect(threeCardHands(table, 'S18', 5).length).toBeGreaterThan(0);
   });
 
-  it('auto-hit deals the third card before the first decision, with no double or surrender', () => {
-    for (const [ranks, up] of [[[2, 5, 5, 9, 1], 5], [[6, 1, 5, 9, 5], 1]] as [Rank[], Rank][]) {
-      const t = new Table({ rules: DEFAULT_RULES, seats: 1, rng: mulberry32(3), replacement: true });
-      t.sit(0, { id: 'me', name: 'You', kind: 'human', bankroll: 1000 });
-      t.placeBet(0, 10);
-      t.rig(ranks, 1);
-      t.startRound();
-      t.runUntilBlocked();
-      if (up === 1) {
-        expect(t.pending().kind).toBe('insurance');
-        t.decideInsurance(0, false);
-        t.runUntilBlocked();
-      }
-      const p = t.pending();
-      expect(p.kind === 'action' && p.avail).toMatchObject({ hit: true, double: false, surrender: false });
-      expect(t.seats[0].hands[0].cards.map((c) => c.rank)).toEqual([ranks[0], ranks[2], ranks[4]]);
-      t.act('S');
-      t.runUntilBlocked();
-      expect(t.pending().kind).toBe('done');
-    }
+  it('the player decides on the first two cards, and hitting leads to the rigged spot', () => {
+    const t = new Table({ rules: DEFAULT_RULES, seats: 1, rng: mulberry32(3), replacement: true });
+    t.sit(0, { id: 'me', name: 'You', kind: 'human', bankroll: 1000 });
+    t.placeBet(0, 10);
+    t.rig([2, 5, 5, 9, 1]);
+    t.startRound();
+    t.runUntilBlocked();
+    const cards = () => t.seats[0].hands[0].cards.map((c) => c.rank);
+    expect(t.pending().kind).toBe('action');
+    expect(cards()).toEqual([2, 5]);
+    t.act('H');
+    t.runUntilBlocked();
+    const p = t.pending();
+    expect(p.kind === 'action' && p.avail).toMatchObject({ hit: true, double: false, surrender: false });
+    expect(cards()).toEqual([2, 5, 1]);
   });
 });

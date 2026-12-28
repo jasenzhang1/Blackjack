@@ -121,8 +121,6 @@ export class Table {
   maxBet: number;
   private dealQueue: ('up' | 'hole' | number)[] = [];
   private rigged: Rank[] = [];
-  /** Hits still to be taken for the human before their first decision (see `rig`). */
-  private autoHits = 0;
   readonly replacement: boolean;
   private nextId = 1_000_000_000;
 
@@ -173,13 +171,9 @@ export class Table {
     return this.shoe.length + hole;
   }
 
-  /**
-   * Forces the next cards drawn (in order). Used by the trainer to deal specific hands. `autoHits`
-   * hits the human's hand that many times first, so they start from a hand of three or more cards.
-   */
-  rig(ranks: Rank[], autoHits = 0): void {
+  /** Forces the next cards drawn (in order). Used by the trainer to deal specific hands. */
+  rig(ranks: Rank[]): void {
     this.rigged = ranks.slice();
-    this.autoHits = autoHits;
   }
 
   /** A fresh card from an infinite deck, of the given rank if one is asked for. */
@@ -306,7 +300,7 @@ export class Table {
         if (!t) return { kind: 'auto' };
         const seat = this.seats[t.seat];
         const hand = seat.hands[t.hand];
-        if (hand.cards.length < 2 || hand.done || seat.player?.kind !== 'human' || this.autoHits > 0) return { kind: 'auto' };
+        if (hand.cards.length < 2 || hand.done || seat.player?.kind !== 'human') return { kind: 'auto' };
         return { kind: 'action', seat: t.seat, hand: t.hand, avail: this.availability(seat, hand) };
       }
       case 'done':
@@ -498,11 +492,7 @@ export class Table {
       this.advanceTurn();
       return this.step();
     }
-    if (seat.player?.kind === 'human') {
-      if (this.autoHits <= 0) return null;
-      this.autoHits--;
-      return this.act('H');
-    }
+    if (seat.player?.kind === 'human') return null;
     const avail = this.availability(seat, hand);
     const a = this.botBrain ? this.botBrain.act(this, seat, hand, avail) : 'S';
     return this.act(a);
@@ -667,7 +657,6 @@ export class Table {
 
   /** Clears the table after a settled round; shuffles if the cut card was reached. */
   endRound(): boolean {
-    this.autoHits = 0;
     if (this.phase !== 'done') return false;
     for (const s of this.seats) {
       for (const h of s.hands) this.discards.push(...h.cards);
@@ -691,7 +680,6 @@ export class Table {
    * cards go to the discard tray.
    */
   abortRound(): void {
-    this.autoHits = 0;
     for (const s of this.seats) {
       if (s.player) s.player.bankroll += s.hands.reduce((a, h) => a + h.bet, 0) + s.insurance;
       for (const h of s.hands) this.discards.push(...h.cards);

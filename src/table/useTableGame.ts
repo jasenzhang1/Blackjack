@@ -24,13 +24,6 @@ export interface CountCheckSetup {
   askTC: boolean;
 }
 
-export interface RiggedHand {
-  /** Ranks in deal order: player 1, dealer up, player 2, hole (if there is one), then any hits. */
-  ranks: Rank[];
-  /** Hits taken for the player before their first decision. */
-  autoHits: number;
-}
-
 export interface GameSetup {
   mode: 'trainer' | 'watch' | 'countplay' | 'casino';
   seats: number;
@@ -42,8 +35,8 @@ export interface GameSetup {
   maxBet: number;
   /** Bet placed automatically for the human each round (trainer). */
   fixedBet?: number;
-  /** Trainer: returns the hand to rig (null = natural deal). */
-  rig?: (() => RiggedHand | null) | null;
+  /** Trainer: returns the ranks to rig [player1, up, player2, hole, next card…] (null = natural deal). */
+  rig?: (() => Rank[] | null) | null;
   deviations: boolean;
   countChecks: CountCheckSetup;
   /** Automatically deal the next round (watch mode / trainer auto-advance). */
@@ -427,7 +420,7 @@ export function useTableGame(setup: GameSetup, rules: Rules, strategy: StrategyT
     }
     if (s.rig) {
       const r = s.rig();
-      if (r) t.rig(r.ranks, r.autoHits);
+      if (r) t.rig(r);
     }
     tcAtBet.current = tableTrueCount(t);
     decisionCountThisRound.current = 0;
