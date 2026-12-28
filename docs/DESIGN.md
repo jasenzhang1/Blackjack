@@ -158,7 +158,8 @@ heat-map.
 
 * **Table Trainer (BS-3).** One seat against the dealer. After every decision the user gets
   ✓ / ✗, the correct play and the EV cost, with a *Why?* link into the proof drawer. Options:
-  hand filter (all, hard, soft, pairs, stiffs, doubles, my weak spots), decision-only fast mode,
+  hand filter (all, hard, soft, pairs, stiffs, doubles, my weak spots), focus on missed and
+  overdue hands (on by default, applies to every filter), decision-only fast mode,
   and streak and accuracy counters.
 * **Watch & Count (CC-2).** One to six simulated players play at a chosen speed (pause, step, 0.5×
   to 4×). The user only counts. Count checks pop up every round, every N rounds, at random or at the

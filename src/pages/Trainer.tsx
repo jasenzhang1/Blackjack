@@ -6,7 +6,8 @@ import { HARD_ROWS, PAIR_ROWS, SOFT_ROWS, handValue, rowKey } from '../engine/ha
 import { strategyKey } from '../engine/rules';
 import { mulberry32, randomSeed, weightedIndex } from '../engine/rng';
 import { cellKey, type StrategyTable } from '../engine/strategy';
-import { cellStats, getTrainerStats, recordCellTime, saveTrainerStats } from '../state/progress';
+import { markDealt, pickSpot, recentlyDealt, type PracticeSpot } from '../state/practice';
+import { cellStats, getTrainerStats, recordCellTime, saveTrainerStats, type CellStat } from '../state/progress';
 import { useSettings } from '../state/settings';
 import { load, save } from '../state/storage';
 import { ActionButtons, FeedbackBanner, InsurancePrompt, EarlyPrompt, TableView, WhyModal } from '../table/components';
@@ -16,7 +17,7 @@ import { useStrategy } from '../worker/client';
 type Filter = 'all' | 'hard' | 'soft' | 'pair' | 'stiff' | 'double' | 'surrender' | 'close' | 'weak';
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'Natural deal' },
+  { value: 'all', label: 'All hands' },
   { value: 'hard', label: 'Hard' },
   { value: 'soft', label: 'Soft' },
   { value: 'pair', label: 'Pairs' },
@@ -35,6 +36,7 @@ const QUICK: { value: Filter; label: string }[] = [
 ];
 const FILTER_KEY = 'trainer.filter';
 const AUTO_KEY = 'trainer.autoDeal';
+const FOCUS_KEY = 'trainer.focus';
 
 type AutoDeal = 'never' | 'right' | 'always';
 const AUTO_DEAL: { value: AutoDeal; label: string }[] = [
@@ -44,15 +46,16 @@ const AUTO_DEAL: { value: AutoDeal; label: string }[] = [
 ];
 const isFilter = (v: unknown): v is Filter => FILTERS.some((f) => f.value === v);
 
-interface Candidate {
+interface Candidate extends PracticeSpot {
   row: string;
   up: Rank;
-  w: number;
 }
+
+/** Obvious rows, worth little practice. */
+const isEasy = (kind: string, n: number) => (kind === 'H' && (n <= 7 || n >= 18)) || (kind === 'S' && n === 20);
 
 function candidates(table: StrategyTable, filter: Filter): Candidate[] {
   const rules = table.rules;
-  const stats = filter === 'weak' ? cellStats(strategyKey(rules)) : {};
   const rows = [...HARD_ROWS.map((n) => rowKey('hard', n)), ...SOFT_ROWS.map((n) => rowKey('soft', n)), ...PAIR_ROWS.map((n) => rowKey('pair', n))];
   const out: Candidate[] = [];
   for (const row of rows) {
@@ -62,7 +65,6 @@ function candidates(table: StrategyTable, filter: Filter): Candidate[] {
       const kind = row[0];
       const n = Number(row.slice(1));
       let ok = false;
-      let w = 1;
       switch (filter) {
         case 'hard':
           ok = kind === 'H' && n >= 8 && n <= 17;
@@ -85,31 +87,42 @@ function candidates(table: StrategyTable, filter: Filter): Candidate[] {
         case 'close':
           ok = c.margin < 0.02 && !(kind === 'H' && n <= 7);
           break;
-        case 'weak': {
-          const s = stats[cellKey(row, up)];
-          ok = !(kind === 'H' && n <= 7) && !(kind === 'H' && n >= 18) && !(kind === 'S' && n === 20);
-          // Error rate with a prior: unseen cells get moderate weight, mistakes get heavy weight.
-          w = s ? (1 + 6 * (s.attempts - s.correct)) / (1 + s.attempts) : 0.6;
+        case 'weak':
+          ok = !isEasy(kind, n);
           break;
-        }
         default:
-          ok = true;
+          ok = !(kind === 'H' && n === 20); // two-card hard 20 is always T,T, a pair
       }
-      if (ok) out.push({ row, up, w });
+      if (ok) out.push({ key: cellKey(row, up), row, up, easy: isEasy(kind, n) });
     }
   }
   return out;
 }
 
-function makeRig(table: StrategyTable, filter: Filter, seed: number): (() => Rank[] | null) | null {
-  if (filter === 'all') return null;
+/** Error rate with a prior: unseen cells get moderate weight, mistakes get heavy weight. */
+const weakWeight = (s: CellStat | undefined) => (s ? (1 + 6 * (s.attempts - s.correct)) / (1 + s.attempts) : 0.6);
+
+/** `dealt` remembers when each spot was last dealt this session; `focus` favours missed and overdue spots. */
+function makeRig(table: StrategyTable, filter: Filter, focus: boolean, dealt: Map<string, number>, seed: number): (() => Rank[] | null) | null {
+  if (filter === 'all' && !focus) return null;
   const list = candidates(table, filter);
   if (!list.length) return null;
   const rng = mulberry32(seed);
   const rules = table.rules;
+  const skey = strategyKey(rules);
+  const choose = (): number => {
+    if (filter === 'weak') {
+      const stats = cellStats(skey);
+      const recent = recentlyDealt(list, dealt);
+      return weightedIndex(rng, list.map((x) => (recent.has(x.key) ? 0 : weakWeight(stats[x.key]))));
+    }
+    if (focus) return pickSpot(list, cellStats(skey), dealt, Date.now(), rng);
+    return Math.floor(rng() * list.length);
+  };
   return () => {
-    const c = list[weightedIndex(rng, list.map((x) => x.w))];
-    const cell = table.cells[cellKey(c.row, c.up)];
+    const c = list[choose()];
+    markDealt(dealt, c.key, Date.now());
+    const cell = table.cells[c.key];
     const comp = cell.comps[weightedIndex(rng, cell.comps.map((x) => x.weight))];
     let [a, b] = comp.cards;
     if (rng() < 0.5) [a, b] = [b, a];
@@ -135,6 +148,11 @@ export default function Trainer() {
     setFilterState(f);
     save(FILTER_KEY, f);
   };
+  const [focus, setFocusState] = useState(() => load<unknown>(FOCUS_KEY, true) !== false);
+  const setFocus = (v: boolean) => {
+    setFocusState(v);
+    save(FOCUS_KEY, v);
+  };
   const [decisionOnly, setDecisionOnly] = useState(false);
   const [autoDeal, setAutoDealState] = useState<AutoDeal>(() => {
     const v = load<unknown>(AUTO_KEY, 'never');
@@ -147,7 +165,8 @@ export default function Trainer() {
   const [why, setWhy] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
   const seed = useRef(randomSeed());
-  const rig = useMemo(() => (table ? makeRig(table, filter, seed.current++) : null), [table, filter]);
+  const dealt = useRef(new Map<string, number>());
+  const rig = useMemo(() => (table ? makeRig(table, filter, focus, dealt.current, seed.current++) : null), [table, filter, focus]);
 
   const setup: GameSetup = {
     mode: 'trainer',
@@ -361,6 +380,9 @@ export default function Trainer() {
               Deal me
               <Seg value={filter} onChange={setFilter} options={FILTERS} label="Hand filter" />
             </div>
+            <Check checked={focus} onChange={setFocus}>
+              Focus on hands I miss or haven't seen in a while
+            </Check>
             <div className="field">
               Auto-deal next hand
               <Seg value={autoDeal} onChange={setAutoDeal} options={AUTO_DEAL} label="Auto-deal" />
