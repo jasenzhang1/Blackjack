@@ -1121,7 +1121,12 @@ details.acc > .acc-body { padding: 0 0 12px; }
 
 /* ---------- plays with a backup (mistake chart) ---------- */
 table.sgrid td.cell.two-case { text-shadow: -1px -1px 0 #0c1411, -1px 0px 0 #0c1411, -1px 1px 0 #0c1411, 0px -1px 0 #0c1411, 0px 1px 0 #0c1411, 1px -1px 0 #0c1411, 1px 0px 0 #0c1411, 1px 1px 0 #0c1411, 0 0 3px #0c1411; }
-table.sgrid td.cell.two-case .ev { opacity: 1; }
+table.sgrid td.cell.two-case { padding: 2px 4px; }
+/* Each half carries its own play and score: first choice top left, backup bottom right. */
+.two-case .case { display: block; font-size: 0.68rem; line-height: 1.45; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.two-case .case b { font-weight: 800; }
+.two-case .case.first { text-align: left; }
+.two-case .case.backup { text-align: right; }
 .backup-plays h3 { margin: 0 0 4px; }
 .bp-scroll { max-height: 420px; overflow: auto; }
 .bp-hand { padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }

@@ -82,15 +82,18 @@ export function useCellRenderer(table: StrategyTable | null, view: Prefs['chartV
       if (cases && cases.first.attempts + cases.backup.attempts > 0) {
         // Two decisions in one cell: first choice top left, backup bottom right.
         const fill = (x: CaseStat) => (x.attempts ? rampColor(ACCURACY_RAMP, errT(x)) : '#3a4741');
+        const frac = (x: CaseStat) => (x.attempts ? `${x.correct}/${x.attempts}` : '–');
         const say = (x: CaseStat) => (x.attempts ? `${x.correct} of ${x.attempts} correct` : 'not practiced');
         return {
           className: 'two-case',
           style: { background: `${CASE_LINE}, linear-gradient(135deg, ${fill(cases.first)} 50%, ${fill(cases.backup)} 50%)`, color: '#ffffff' },
           content: (
             <>
-              {c.code}
-              <span className="ev">
-                {s.correct}/{s.attempts}
+              <span className="case first">
+                <b>{c.code[0]}</b> {frac(cases.first)}
+              </span>
+              <span className="case backup">
+                <b>{c.code[1].toUpperCase()}</b> {frac(cases.backup)}
               </span>
             </>
           ),
