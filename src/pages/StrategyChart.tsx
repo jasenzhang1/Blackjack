@@ -83,16 +83,17 @@ export function useCellRenderer(table: StrategyTable | null, view: Prefs['chartV
         // Two decisions in one cell: first choice top left, backup bottom right.
         const fill = (x: CaseStat) => (x.attempts ? rampColor(ACCURACY_RAMP, errT(x)) : '#3a4741');
         const frac = (x: CaseStat) => (x.attempts ? `${x.correct}/${x.attempts}` : '–');
+        const long = Math.max(cases.first.attempts, cases.backup.attempts) >= 100;
         const say = (x: CaseStat) => (x.attempts ? `${x.correct} of ${x.attempts} correct` : 'not practiced');
         return {
           className: 'two-case',
           style: { background: `${CASE_LINE}, linear-gradient(135deg, ${fill(cases.first)} 50%, ${fill(cases.backup)} 50%)`, color: '#ffffff' },
           content: (
             <>
-              <span className="case first">
+              <span className={`case first ${long ? 'long' : ''}`}>
                 <b>{c.code[0]}</b> {frac(cases.first)}
               </span>
-              <span className="case backup">
+              <span className={`case backup ${long ? 'long' : ''}`}>
                 <b>{c.code[1].toUpperCase()}</b> {frac(cases.backup)}
               </span>
             </>
@@ -239,7 +240,7 @@ export function ChartPage({ mistakes }: { mistakes: boolean }) {
       )}
 
       {table && (
-        <div className={`chart-layout ${cell ? '' : 'no-drawer'}`}>
+        <div className={`chart-layout ${cell ? '' : 'no-drawer'} ${mistakes ? 'mistakes' : ''}`}>
           <div className="panel">
             {/* Phones and tablets show one chart at a time, picked with these tabs. */}
             <div className="chart-tabs no-print">
@@ -269,7 +270,7 @@ export function ChartPage({ mistakes }: { mistakes: boolean }) {
             <div className="stack" style={{ gap: 18 }}>
               {sections.map((s) => (
                 <div key={s.id} className={`chart-sec ${s.id === tab ? 'on' : ''} ${mistakes ? 'with-card' : ''}`}>
-                  <StrategyGrid caption={s.caption} rows={s.rows} cell={render} selected={sel} onCell={(row, up) => setSel(cellKey(row, up))} />
+                  <StrategyGrid big={mistakes} caption={s.caption} rows={s.rows} cell={render} selected={sel} onCell={(row, up) => setSel(cellKey(row, up))} />
                   {mistakes && <PracticeCard section={s.id} rows={s.rows} stats={stats} view={sub} version={statsVersion} />}
                 </div>
               ))}
